@@ -172,15 +172,15 @@ async def cmd_text(message: Message) -> None:
     """Произвольная правка текста в index.html: /text <фрагмент> <новый текст>."""
     if not await guard(message):
         return
-    args = (message.text or "").split(maxsplit=2)
-    if len(args) < 3:
+    parsed = parse_text_command(message.text or "")
+    if parsed is None:
         await message.answer(
-            "Формат: /text «фрагмент» «новый текст»\n"
+            'Формат: /text "фрагмент" новый текст\n'
             f"Файл: {CONFIG.github_file_path}\n"
-            "Фрагмент ищется как есть; текст будет экранирован для HTML."
+            "Фрагмент с пробелами берите в кавычки; текст будет экранирован для HTML."
         )
         return
-    needle, value = args[1], args[2].strip()
+    needle, value = parsed
     if len(needle) < 3:
         await message.answer("Фрагмент слишком короткий (минимум 3 символа).")
         return
@@ -329,6 +329,37 @@ async def cmd_revoke(message: Message) -> None:
             f"Для Telegram ID {target} записи в whitelist не было "
             "(или он задан через TELEGRAM_ADMIN_IDS — тогда снять его надо в окружении)."
         )
+
+
+def parse_text_command(text: str) -> tuple[str, str] | None:
+    """Разбирает /text "фрагмент" новый текст.
+
+    Фрагмент может содержать пробелы, если он в кавычках. Без кавычек
+    берётся первое слово (для коротких фрагментов).
+    """
+    body = text.strip()
+    for prefix in ("/text", "/text@strizhavia_admin_bot"):
+        if body.startswith(prefix):
+            body = body[len(prefix):].strip()
+            break
+    else:
+        return None
+    if not body:
+        return None
+    if body.startswith(('"', "«")):
+        close = '"' if body[0] == '"' else "»"
+        end = body.find(close, 1)
+        if end == -1:
+            return None
+        needle = body[1:end].strip()
+        value = body[end + 1:].strip()
+    else:
+        parts = body.split(maxsplit=1)
+        needle = parts[0]
+        value = parts[1].strip() if len(parts) > 1 else ""
+    if not needle or not value:
+        return None
+    return needle, value
 
 
 def replace_block(text: str, block: str, value: str) -> tuple[str, int]:
