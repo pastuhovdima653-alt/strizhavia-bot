@@ -1,0 +1,21 @@
+# Секреты
+.env
+.env.*
+!.env.example
+bot/.env
+bot-backend/.dev.vars
+bot-backend/.dev.vars.*
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Node
+node_modules/
+bot-backend/.wrangler/
+
+# Служебное
+.DS_Store
+*.log

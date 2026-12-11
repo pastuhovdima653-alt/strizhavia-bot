@@ -1,0 +1,21 @@
+name = "strizh-bot"
+main = "src/index.js"
+compatibility_date = "2024-11-01"
+
+# Проверка цен. Интервал задаётся здесь; время в UTC.
+[triggers]
+crons = ["*/30 * * * *"]
+
+# KV для подписок. Создайте namespace и впишите его id:
+#   npx wrangler kv namespace create SUBSCRIPTIONS
+# затем добавьте id в .dev.vars.example / секреты окружения.
+# [[kv_namespaces]]
+# binding = "SUBSCRIPTIONS"
+# id = "<KV_NAMESPACE_ID>"
+
+[vars]
+# Токен Aviasales Data API. Если пусто — используется заглушка с демо-ценами.
+# Надёжнее задать как секрет: npx wrangler secret put AVIASALES_TOKEN
+AVIASALES_TOKEN = ""
+# Интервал проверки цен в минутах (используется в тексте уведомлений и README)
+CHECK_INTERVAL_MINUTES = "30"

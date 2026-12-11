@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Стриж Авиабилеты — Telegram-бот, который пишет, когда билет подешевеет</title>
+<meta name="description" content="Telegram-бот «Стриж Авиабилеты» следит за ценами на авиабилеты по вашим маршрутам и датам и сообщает, когда билет подешевеет. Бесплатно, без регистрации, отписка в один тап.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Стриж Авиабилеты — пишем, когда билет подешевеет">
+<meta property="og:description" content="Подпишитесь на маршрут и даты — бот напишет, когда цена на билет снизится. Бесплатно, без регистрации.">
+<meta property="og:image" content="assets/og-cover.svg">
+<meta property="og:image:alt" content="Стриж Авиабилеты — Telegram-бот следит за ценами на авиабилеты">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Стриж Авиабилеты — пишем, когда билет подешевеет">
+<meta name="twitter:description" content="Telegram-бот следит за ценами по вашим маршрутам и датам и сообщает о снижении.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;700&family=Onest:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Перейти к содержанию</a>
+
+<header class="top">
+  <div class="wrap top__in">
+    <a class="logo" href="#top" aria-label="Стриж Авиабилеты, на главную">
+      <svg class="logo__mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+        <path d="M20 2c5 6 12 9 12 9s-3 6-8 8c3 3 5 7 5 12 0 4-4 7-9 7s-9-3-9-7c0-5 2-9 5-12-5-2-8-8-8-8s7-3 12-9Z" fill="currentColor"/>
+        <circle cx="20" cy="30" r="2.6" fill="var(--accent)"/>
+      </svg>
+      <span class="logo__text">Стриж&nbsp;Авиабилеты</span>
+    </a>
+    <nav class="nav" aria-label="Разделы страницы">
+      <a href="#how">Как это работает</a>
+      <a href="#sources">Источники</a>
+      <a href="#faq">Вопросы</a>
+      <a href="#privacy">Данные</a>
+    </nav>
+    <a class="btn btn--ghost top__btn" href="https://t.me/SakhalinTenderDesk2026Bot" rel="noopener">Открыть бота</a>
+  </div>
+</header>
+
+<main id="main">
+
+  <!-- HERO -->
+  <section class="hero" id="top">
+    <div class="wrap hero__grid">
+      <div class="hero__text">
+        <p class="eyebrow">Telegram-бот для Дальнего Востока</p>
+        <h1 data-content="hero_h1">Пишем, когда билет&nbsp;<span class="hl">подешевеет</span></h1>
+        <p class="lede" data-content="hero_lead">«Стриж Авиабилеты» следит за ценами на авиабилеты по вашим маршрутам и датам и присылает уведомление, когда цена снижается. Напрямую из Telegram, без регистрации и приложений.</p>
+        <div class="cta">
+          <a class="btn btn--primary" href="https://t.me/SakhalinTenderDesk2026Bot?start=landing">Открыть бота в Telegram</a>
+          <a class="btn btn--link" href="#how">Посмотреть, как это работает</a>
+        </div>
+        <ul class="chips" aria-label="Что важно знать">
+          <li>Без регистрации и карты</li>
+          <li>Отписка в один тап</li>
+          <li>Удаление данных по запросу</li>
+          <li>Без продажи билетов</li>
+        </ul>
+      </div>
+
+      <!-- Билет-иллюстрация -->
+      <div class="ticket" aria-hidden="true">
+        <div class="ticket__stub">
+          <span class="ticket__route">UFO</span>
+          <span class="ticket__arrow">→</span>
+          <span class="ticket__route">SVO</span>
+        </div>
+        <div class="ticket__body">
+          <div class="ticket__row">
+            <span class="ticket__label">Маршрут</span>
+            <span class="ticket__value">Южно-Сахалинск → Москва</span>
+          </div>
+          <div class="ticket__row">
+            <span class="ticket__label">Даты</span>
+            <span class="ticket__value">14–21 июля</span>
+          </div>
+          <div class="ticket__row ticket__row--price">
+            <span class="ticket__label">Цена</span>
+            <span class="ticket__value"><s class="was">15 900 ₽</s> <b class="now">12 480 ₽</b></span>
+          </div>
+          <div class="ticket__stamp">подешевело</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- КАК РАБОТАЕТ -->
+  <section class="section" id="how">
+    <div class="wrap">
+      <h2 data-content="how_h2">Как это работает</h2>
+      <p class="section__lead" data-content="how_lead">Четыре шага. Никаких приложений, карт и регистрации.</p>
+      <ol class="steps">
+        <li>
+          <span class="steps__num">01</span>
+          <div>
+            <h3>Выбираете маршрут и даты</h3>
+            <p>Пишете боту, откуда и куда летите, в какие даты и при желании — какая цена вас устроит.</p>
+          </div>
+        </li>
+        <li>
+          <span class="steps__num">02</span>
+          <div>
+            <h3>Бот запоминает подписку</h3>
+            <p>Подписка сохраняется в Telegram: маршрут, даты и желаемая цена. Свои подписки можно посмотреть и отменить в любой момент.</p>
+          </div>
+        </li>
+        <li>
+          <span class="steps__num">03</span>
+          <div>
+            <h3>Цены проверяются регулярно</h3>
+            <p>Бот сверяется с агрегаторами и отмечает снижение цены. <!-- ПАРАМЕТР: подставить фактическую частоту проверки и порог снижения перед публикацией --></p>
+          </div>
+        </li>
+        <li>
+          <span class="steps__num">04</span>
+          <div>
+            <h3>Приходит уведомление</h3>
+            <p>Сообщение в Telegram: маршрут, даты, старая и новая цена и ссылка на варианты. Вы решаете, покупать или подождать ещё.</p>
+          </div>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- ПРИМЕРЫ УВЕДОМЛЕНИЙ -->
+  <section class="section section--tint" id="examples">
+    <div class="wrap">
+      <h2>Так выглядят уведомления</h2>
+      <p class="section__lead">Примеры оформления сообщения бота. Реальные суммы зависят от даты поиска, авиакомпании и агрегатора.</p>
+      <div class="examples">
+        <article class="msg">
+          <p class="msg__head">Стриж Авиабилеты</p>
+          <p class="msg__text">Южно-Сахалинск → Хабаровск, 3–5 августа. Цена снизилась: <s>9 840 ₽</s> <b>7 360 ₽</b>. Прямой рейс.</p>
+          <span class="msg__link">Посмотреть варианты</span>
+        </article>
+        <article class="msg">
+          <p class="msg__head">Стриж Авиабилеты</p>
+          <p class="msg__text">Владивосток → Южно-Сахалинск, 12–19 июля. Цена снизилась: <s>6 200 ₽</s> <b>5 480 ₽</b>.</p>
+          <span class="msg__link">Посмотреть варианты</span>
+        </article>
+        <article class="msg msg--plain">
+          <p class="msg__head">Стриж Авиабилеты</p>
+          <p class="msg__text">Новые рейсы по вашему маршруту: Южно-Сахалинск → Москва, вылет 14 и 21 июля.</p>
+          <span class="msg__link">Посмотреть варианты</span>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ИСТОЧНИКИ -->
+  <section class="section" id="sources">
+    <div class="wrap sources">
+      <div class="sources__text">
+        <h2>Откуда берутся цены</h2>
+        <p>Бот смотрит цены на авиабилеты в работающих агрегаторах и показывает, где предложение дешевле. Названия ниже — те источники, которые реально отдают данные о билетах:</p>
+        <ul class="src">
+          <li><b>Авиасейлс</b> — крупнейший агрегатор авиабилетов в России.</li>
+          <li><b>UniTicket</b> — поиск и сравнение предложений авиакомпаний.</li>
+          <li><b>Билетопа</b> — подбор билетов по маршрутам и датам.</li>
+        </ul>
+        <p class="note">Список источников может дополняться. Точное время проверки и агрегатор, на котором найдено самое дешёвое предложение, бот указывает в уведомлении.</p>
+      </div>
+      <aside class="ticket ticket--small" aria-hidden="true">
+        <div class="ticket__stub"><span class="ticket__route">UFO</span><span class="ticket__arrow">→</span><span class="ticket__route">KHV</span></div>
+        <div class="ticket__body">
+          <div class="ticket__row"><span class="ticket__label">Источник</span><span class="ticket__value">Авиасейлс</span></div>
+          <div class="ticket__row"><span class="ticket__label">Проверка</span><span class="ticket__value">по расписанию</span></div>
+          <div class="ticket__row ticket__row--price"><span class="ticket__label">Цена</span><span class="ticket__value"><b class="now">7 360 ₽</b></span></div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ЧЕГО НЕ ДЕЛАЕМ -->
+  <section class="section section--tint" id="honest">
+    <div class="wrap">
+      <h2>Чего бот не делает</h2>
+      <p class="section__lead">Честный список — чтобы вы знали, за что платите (то есть не платите).</p>
+      <ul class="plain">
+        <li><b>Не продаёт билеты.</b> Бот не является продавцом и не принимает оплату за билет.</li>
+        <li><b>Не добавляет наценку.</b> Мы не берём процент с билета и не перепродаём билеты дороже.</li>
+        <li><b>Не рассылает рекламу.</b> Уведомления приходят только по вашим подпискам.</li>
+        <li><b>Не продаёт ваши данные.</b> Агрегатор видит только поисковый запрос, без вашего Telegram ID.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ТАРИФЫ -->
+  <section class="section" id="tariffs">
+    <div class="wrap">
+      <h2>Тарифы</h2>
+      <p class="section__lead">Один тариф. Бесплатный.</p>
+      <div class="plans">
+        <article class="plan plan--main">
+          <h3>Бесплатно</h3>
+          <p class="plan__price">0 ₽<span>навсегда</span></p>
+          <ul>
+            <li>Подписки на маршруты и даты</li>
+            <li>Уведомления в Telegram о снижении цены</li>
+            <li>Отписка в один тап</li>
+            <li>Удаление данных по запросу</li>
+          </ul>
+          <a class="btn btn--primary" href="https://t.me/SakhalinTenderDesk2026Bot?start=landing">Начать в Telegram</a>
+        </article>
+        <article class="plan">
+          <h3>Как мы зарабатываем</h3>
+          <p>Когда вы по партнёрской ссылке покупаете билет, агрегатор платит нам комиссию. Сама подписка на бота — бесплатна, и цену билета мы не меняем.</p>
+          <p class="note">Ссылка, по которой вы переходите, может содержать партнёрский код: для вас это обычная ссылка на билет, для нас — оплата за рекомендацию.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section class="section section--tint" id="faq">
+    <div class="wrap wrap--narrow">
+      <h2>Частые вопросы</h2>
+      <details><summary>Нужно ли что-то устанавливать?</summary><p>Нет. Всё происходит в Telegram: бот работает в обычном чате, приложение менять не нужно.</p></details>
+      <details><summary>Нужно ли платить и вводить карту?</summary><p>Нет. Подписка бесплатная, карта не требуется и данные банковской карты боту не передаются.</p></details>
+      <details><summary>Как часто проверяются цены?</summary><p>Цены проверяются регулярно по расписанию. Точный интервал зависит от числа ваших подписок и нагрузки — он указан в боте вместе с параметрами подписки.</p></details>
+      <details><summary>Что значит «подешевело»?</summary><p>Что найдено предложение дешевле, чем предыдущая зафиксированная цена по вашему маршруту и датам. В уведомлении показываются обе суммы — старая и новая, — поэтому вы сами решаете, заметное это снижение или нет.</p></details>
+      <details><summary>Бот сам купит мне билет?</summary><p>Нет. Бот только сообщает о цене и даёт ссылку на варианты. Покупка и оплата — на стороне агрегатора и перевозчика.</p></details>
+      <details><summary>Можно ли отписаться?</summary><p>Да, в один тап: команда /stop в боте или кнопка отписки в описании подписок. После отписки уведомления приходить не будут.</p></details>
+      <details><summary>Какие данные вы собираете?</summary><p>Telegram ID, маршрут, даты и желаемую цену — только для работы вашей подписки. Подробнее — в блоке «Данные и согласие» ниже.</p></details>
+      <details><summary>Можно ли удалить свои данные?</summary><p>Да. Отправьте боту команду /delete_my_data — данные удалятся. Подробности и контакты ответственного — в разделе «Данные и согласие».</p></details>
+      <details><summary>Работает ли из-за границы и в других часовых поясах?</summary><p>Бот работает круглосуточно. Уведомления о снижении цены не имеют «ночного» ограничения — но вы можете отписаться в любой момент одной командой.</p></details>
+      <details><summary>Чем цена в боте отличается от цены на сайте?</summary><p>Бот показывает цены агрегаторов на момент проверки. Итоговая стоимость на сайте перевозчика может отличаться: меняются сборы, багаж и тарифы. Проверяйте цену перед покупкой.</p></details>
+    </div>
+  </section>
+
+  <!-- ПОДПИСКА / ЗАЯВКА -->
+  <section class="section" id="join">
+    <div class="wrap join">
+      <div class="join__text">
+        <h2 data-content="join_h2">Подписаться на снижение цены</h2>
+        <p data-content="join_lead">Самый быстрый способ — открыть бота: он сам спросит маршрут и даты. Если хотите, чтобы вам написали, оставьте контакт — пришлём ссылку на бота и напомним о подписке.</p>
+        <ul class="plain">
+          <li>Без навязчивых рассылок: только сообщения по вашим подпискам.</li>
+          <li>Отписаться можно в любой момент одной командой.</li>
+        </ul>
+        <p class="join__alt">Уже пользуетесь ботом? <a href="https://t.me/SakhalinTenderDesk2026Bot" rel="noopener">Откройте @SakhalinTenderDesk2026Bot</a> и нажмите «Старт».</p>
+      </div>
+
+      <form class="form" id="join-form" action="/f/subscribe" method="POST">
+        <h3>Оставить контакт</h3>
+        <p class="form__hint">Поля: имя — как к вам обращаться, контакт — Telegram или e-mail. Отправляя форму, вы соглашаетесь с условиями обработки данных ниже.</p>
+        <label for="jf-name">Имя</label>
+        <input id="jf-name" name="name" type="text" autocomplete="name" placeholder="Как к вам обращаться" required>
+        <label for="jf-contact">Telegram или e-mail</label>
+        <input id="jf-contact" name="contact" type="text" autocomplete="email" placeholder="@username или name@example.com" required>
+        <label for="jf-route">Маршрут (необязательно)</label>
+        <input id="jf-route" name="route" type="text" placeholder="Например: Южно-Сахалинск → Москва">
+        <label class="check">
+          <input id="jf-consent" name="consent" type="checkbox" required>
+          <span>Согласен на обработку персональных данных и получение сообщений от бота</span>
+        </label>
+        <button class="btn btn--primary" type="submit">Отправить</button>
+        <p class="form__status" id="jf-status" role="status" aria-live="polite"></p>
+      </form>
+    </div>
+  </section>
+
+  <!-- ДАННЫЕ -->
+  <section class="section section--tint" id="privacy">
+    <div class="wrap wrap--narrow">
+      <h2>Данные и согласие</h2>
+      <p>Бот обрабатывает данные, которые вы сами указываете при создании подписки. Ниже — что именно и зачем.</p>
+      <dl class="pd">
+        <dt>Какие данные собираются</dt>
+        <dd>Telegram ID (идентификатор аккаунта), маршрут, даты поездки, желаемая цена, часовой пояс.</dd>
+        <dt>Зачем</dt>
+        <dd>Исключительно для работы вашей подписки: найти цены по нужному маршруту и прислать уведомление, когда цена снизится.</dd>
+        <dt>Кому передаются</dt>
+        <dd>Агрегаторам уходит только поисковый запрос — маршрут и даты. Ваш Telegram ID, имя и контакт им не передаются.</dd>
+        <dt>Где хранятся</dt>
+        <dd>На серверах, расположенных в Российской Федерации. <!-- ПАРАМЕТР: подтвердить фактическое размещение серверов перед публикацией --></dd>
+        <dt>Срок хранения</dt>
+        <dd>Пока активна подписка. После отписки данные удаляются. <!-- ПАРАМЕТР: указать фактический срок хранения после удаления --></dd>
+        <dt>Как отозвать согласие</dt>
+        <dd>Команда <code>/stop</code> — отписка и удаление подписки. Команда <code>/delete_my_data</code> — удаление данных целиком. Также можно написать ответственному за обработку данных: <span class="placeholder">‹контакт ответственного›</span>.</dd>
+        <dt>Право на обработку</dt>
+        <dd>Согласие даётся добровольно и может быть отозвано в любой момент. Правовое основание — согласие субъекта персональных данных (ст. 9 152-ФЗ). <!-- ПАРАМЕТР: указать реквизиты оператора (ИП/ООО) --></dd>
+      </dl>
+    </div>
+  </section>
+
+  <!-- ФИНАЛЬНЫЙ CTA -->
+  <section class="cta-block">
+    <div class="wrap cta-block__in">
+      <h2 data-content="cta_final_h2">Следите за ценой вместо того, чтобы обновлять поиск</h2>
+      <p data-content="cta_final_text">Один тап — и бот сам сообщит, когда билет подешевеет.</p>
+      <a class="btn btn--primary btn--lg" href="https://t.me/SakhalinTenderDesk2026Bot?start=landing">Открыть бота в Telegram</a>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot__in">
+    <div>
+      <p class="foot__brand">Стриж Авиабилеты</p>
+      <p>Telegram-бот следит за ценами на авиабилеты и сообщает о снижении.</p>
+    </div>
+    <div>
+      <p class="foot__label">Связь</p>
+      <p><a href="https://t.me/SakhalinTenderDesk2026Bot" rel="noopener">@SakhalinTenderDesk2026Bot</a><br><span class="placeholder">‹e-mail для вопросов›</span></p>
+    </div>
+    <div>
+      <p class="foot__label">Документы</p>
+      <p><a href="#privacy">Данные и согласие</a><br><a href="privacy.html">Политика обработки данных</a><br><a href="#faq">Частые вопросы</a><br><a href="#sources">Источники цен</a></p>
+    </div>
+  </div>
+  <div class="wrap foot__legal">
+    <p>Цены агрегаторов показаны на момент проверки и не являются публичной офертой. Окончательная стоимость билета, правила провоза багажа и возврат — на сайте перевозчика и агрегатора.</p>
+    <p>© <span id="year">2026</span> Стриж Авиабилеты</p>
+  </div>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>

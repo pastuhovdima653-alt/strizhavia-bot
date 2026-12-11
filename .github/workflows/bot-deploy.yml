@@ -1,0 +1,85 @@
+name: Deploy bot backend
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'bot-backend/**'
+      - '.github/workflows/bot-deploy.yml'
+  workflow_dispatch:
+    inputs:
+      wrangler_environment:
+        description: 'wrangler environment (environment или пусто = default)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-bot-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: '20'
+
+jobs:
+  deploy-worker:
+    name: Deploy Cloudflare Worker
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://${{ vars.WORKER_NAME || 'strizh-bot' }}.workers.dev
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node
+        uses: actions/setup-node@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install dependencies
+        working-directory: bot-backend
+        run: npm install --no-audit --no-fund
+
+      - name: Deploy worker
+        uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: bot-backend
+          command: deploy ${{ inputs.wrangler_environment && format('--env {0}', inputs.wrangler_environment) || '' }}
+
+      - name: Настроить webhook Telegram
+        env:
+          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          WORKER_URL: https://${{ vars.WORKER_NAME || 'strizh-bot' }}.workers.dev
+          WEBHOOK_SECRET: ${{ secrets.WEBHOOK_SECRET }}
+        run: |
+          set -euo pipefail
+          if [ -z "${BOT_TOKEN}" ]; then
+            echo "TELEGRAM_BOT_TOKEN не задан — шаг пропущен."
+            exit 0
+          fi
+          if [ -n "${WEBHOOK_SECRET}" ]; then
+            curl -sS -X POST "https://api.telegram.org/bot${BOT_TOKEN}/setWebhook" \
+              --data-urlencode "url=${WORKER_URL}/webhook" \
+              --data-urlencode "secret_token=${WEBHOOK_SECRET}" \
+              --data-urlencode "allowed_updates=[\"message\",\"callback_query\"]"
+          else
+            curl -sS -X POST "https://api.telegram.org/bot${BOT_TOKEN}/setWebhook" \
+              --data-urlencode "url=${WORKER_URL}/webhook" \
+              --data-urlencode "allowed_updates=[\"message\",\"callback_query\"]"
+          fi
+          echo
+
+      - name: Проверить статус деплоя
+        env:
+          WORKER_URL: https://${{ vars.WORKER_NAME || 'strizh-bot' }}.workers.dev
+        run: |
+          set -euo pipefail
+          curl -sS "${WORKER_URL}/health" || echo "worker не отвечает — проверьте логи: npx wrangler tail"
