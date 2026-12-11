@@ -19,3 +19,6 @@ bot-backend/.wrangler/
 # Служебное
 .DS_Store
 *.log
+
+.wrangler/
+node_modules/
