@@ -1,13 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
   <rect width="1200" height="630" fill="#F4F3EF"/>
-  <rect x="0" y="0" width="1200" height="10" fill="#C0391C"/>
+  <rect x="0" y="0" width="1200" height="10" fill="#C0391B"/>
   <g transform="translate(80,90)">
     <path d="M28 0c5 6 12 9 12 9s-3 6-8 8c3 3 5 7 5 12 0 4-4 7-9 7s-9-3-9-7c0-5 2-9 5-12-5-2-8-8-8-8s7-3 12-9Z" fill="#14181C"/>
     <text x="62" y="30" font-family="Verdana, DejaVu Sans, sans-serif" font-size="26" font-weight="bold" fill="#14181C">Стриж Авиабилеты</text>
   </g>
   <text x="80" y="270" font-family="Verdana, DejaVu Sans, sans-serif" font-size="72" font-weight="bold" fill="#14181C">Пишем, когда билет</text>
-  <text x="80" y="360" font-family="Verdana, DejaVu Sans, sans-serif" font-size="72" font-weight="bold" fill="#C0391C">подешевеет</text>
+  <text x="80" y="360" font-family="Verdana, DejaVu Sans, sans-serif" font-size="72" font-weight="bold" fill="#C0391B">подешевеет</text>
   <text x="80" y="440" font-family="DejaVu Sans, sans-serif" font-size="30" fill="#5B6670">Telegram-бот следит за ценами на авиабилеты по вашим маршрутам и датам</text>
-  <rect x="80" y="490" width="420" height="76" rx="4" fill="#C0391C"/>
+  <rect x="80" y="490" width="420" height="76" rx="4" fill="#C0391B"/>
   <text x="290" y="540" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="30" fill="#FFFFFF">Открыть бота в Telegram</text>
 </svg>
