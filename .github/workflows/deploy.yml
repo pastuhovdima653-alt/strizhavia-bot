@@ -6,6 +6,7 @@ on:
     paths:
       - 'site/**'
       - '.github/workflows/deploy.yml'
+      - '.deploy-ping'
   workflow_dispatch:
     inputs:
       target:
@@ -31,7 +32,7 @@ jobs:
   # ───────────────────────────── Cloudflare Pages (основной вариант, 0 ₽)
   cloudflare-pages:
     name: Cloudflare Pages
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.target == 'cloudflare-pages' || github.event_name == 'push' }}
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.target == 'cloudflare-pages') || (github.event_name == 'push' && !contains(github.event.head_commit.message, '[админ-бот]')) }}
     runs-on: ubuntu-latest
     environment:
       name: production
