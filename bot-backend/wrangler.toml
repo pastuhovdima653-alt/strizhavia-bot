@@ -9,9 +9,9 @@ crons = ["*/30 * * * *"]
 # KV для подписок. Создайте namespace и впишите его id:
 #   npx wrangler kv namespace create SUBSCRIPTIONS
 # затем добавьте id в .dev.vars.example / секреты окружения.
-# [[kv_namespaces]]
-# binding = "SUBSCRIPTIONS"
-# id = "<KV_NAMESPACE_ID>"
+[[kv_namespaces]]
+binding = "SUBSCRIPTIONS"
+id = "d45311122ad14b0aa39e6987708ee973"
 
 [vars]
 # Токен Aviasales Data API. Если пусто — используется заглушка с демо-ценами.
