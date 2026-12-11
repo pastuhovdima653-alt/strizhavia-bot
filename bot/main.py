@@ -181,6 +181,9 @@ async def cmd_text(message: Message) -> None:
         )
         return
     needle, value = args[1], args[2].strip()
+    if len(needle) < 3:
+        await message.answer("Фрагмент слишком короткий (минимум 3 символа).")
+        return
     try:
         file = github.get_file(CONFIG.github_file_path)
         if needle not in file.text:
@@ -188,9 +191,10 @@ async def cmd_text(message: Message) -> None:
                 f"Фрагмент «{needle[:120]}» не найден в {CONFIG.github_file_path}."
             )
             return
-        count = file.text.count(needle)
+        total = file.text.count(needle)
         escaped = html.escape(value, quote=False)
-        new_text = file.text.replace(needle, escaped)
+        # Меняем только первое вхождение: иначе короткий фрагмент размножается.
+        new_text = file.text.replace(needle, escaped, 1)
         sha = github.commit_file(
             file.path,
             new_text,
@@ -201,7 +205,8 @@ async def cmd_text(message: Message) -> None:
         await message.answer(f"Ошибка GitHub: {exc}")
         return
     await message.answer(
-        f"Заменено вхождений: {count}. Коммит {sha[:7]}. Запускаю деплой…"
+        f"Заменено первое вхождение (всего найдено: {total}). "
+        f"Коммит {sha[:7]}. Запускаю деплой…"
     )
     await message.answer(await deploy_and_report(sha, message))
 
