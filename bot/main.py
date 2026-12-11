@@ -23,32 +23,32 @@ import sys
 from pathlib import Path
 
 from aiogram import Bot, Dispatcher, F, Router
+from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 from aiogram.filters import Command, CommandStart
 from aiogram.types import BotCommand, Message
-from aiogram.utils.keyboard import ReplyKeyboardMarkup, ReplyKeyboardRemove
+from aiogram.utils.keyboard import ReplyKeyboardMarkup, KeyboardButton
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import github  # noqa: E402
-from config import CONFIG  # noqa: E402
+from config import CONFIG, add_state_admin, remove_state_admin  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("strizh-admin")
 
 router = Router()
 
-ALLOWED = CONFIG.admin_whitelist
-
 HELP = (
     "Команды:\n"
     "/start — эта справка\n"
     "/list — список редактируемых блоков и их текущие тексты\n"
-    "/set <блок> <новый текст> — заменить текст блока\n"
-    "/photo <блок> — пришлите фото, бот положит его в assets и подставит в блок\n"
+    "/set «блок» «новый текст» — заменить текст блока\n"
+    "/text «фрагмент» «новый текст» — произвольная правка текста в index.html\n"
+    "/photo «блок» — пришлите фото, бот положит его в assets и подставит в блок\n"
     "/deploy — запустить деплой вручную\n"
     "/status — статус последних деплоев\n"
-    "/delete_my_data — удалить данные (для пользователей основного бота)\n\n"
+    "/revoke [id] — снять доступ администратора\n\n"
     "Редактируются блоки, помеченные в index.html атрибутом data-content=\"имя\"."
 )
 
@@ -66,35 +66,61 @@ BLOCKS = (
 
 MENU = ReplyKeyboardMarkup(
     keyboard=[
-        ["/list", "/status"],
-        ["/deploy"],
+        [KeyboardButton(text="/list"), KeyboardButton(text="/status")],
+        [KeyboardButton(text="/deploy")],
     ],
     resize_keyboard=True,
 )
 
+CONCLUSION_MARK = {
+    "success": "🟢",
+    "failure": "🔴",
+    "cancelled": "⚪",
+    "skipped": "⚪",
+    "timed_out": "⏳",
+    "action_required": "🟠",
+    "neutral": "🟡",
+}
 
-def is_admin(message: Message) -> bool:
+
+async def guard(message: Message) -> bool:
+    """Проверка доступа. В bootstrap-режиме выдаёт доступ первому написавшему."""
     user = message.from_user
-    return bool(user and user.id in ALLOWED)
+    if not user:
+        return False
+    if user.id in CONFIG.admin_whitelist:
+        return True
+    if CONFIG.bootstrap_mode:
+        add_state_admin(user.id)
+        log.info("bootstrap: выдан доступ telegram id %s (%s)", user.id, user.username)
+        await message.answer(
+            f"Ваш Telegram ID: <code>{user.id}</code>\n"
+            "Доступ записан — теперь бот работает только с вами.\n"
+            "Команда /revoke снимет доступ.",
+            parse_mode=ParseMode.HTML,
+        )
+        return True
+    log.warning("отказ в доступе: telegram id %s (%s)", user.id, user.username)
+    return False
 
 
 @router.message(CommandStart())
 async def cmd_start(message: Message) -> None:
-    if not is_admin(message):
+    if not await guard(message):
         return
     await message.answer(HELP, reply_markup=MENU)
 
 
 @router.message(Command("help"))
 async def cmd_help(message: Message) -> None:
-    if not is_admin(message):
+    if not await guard(message):
         return
     await message.answer(HELP)
 
 
 @router.message(Command("list"))
 async def cmd_list(message: Message) -> None:
-    if not is_admin(message):
+    if not await guard(message):
         return
     try:
         file = github.get_file(CONFIG.github_file_path)
@@ -109,17 +135,17 @@ async def cmd_list(message: Message) -> None:
             re.DOTALL,
         )
         value = html.unescape(re.sub(r"<[^>]+>", "", found.group(2)).strip()) if found else "— не найден —"
-        lines.append(f"\n<b>{block}</b>\n{value[:400]}")
+        lines.append(f"\n<b>{block}</b>\n{html.escape(value[:400])}")
     await message.answer("\n".join(lines), parse_mode=ParseMode.HTML)
 
 
 @router.message(Command("set"))
 async def cmd_set(message: Message) -> None:
-    if not is_admin(message):
+    if not await guard(message):
         return
     args = (message.text or "").split(maxsplit=2)
     if len(args) < 3 or args[1] not in BLOCKS:
-        await message.answer(f"Формат: /set <блок> <текст>\nБлоки: {', '.join(BLOCKS)}")
+        await message.answer(f"Формат: /set «блок» «текст»\nБлоки: {', '.join(BLOCKS)}")
         return
     block, value = args[1], args[2].strip()
     try:
@@ -129,24 +155,66 @@ async def cmd_set(message: Message) -> None:
             await message.answer(f"Блок «{block}» не найден в {CONFIG.github_file_path}.")
             return
         sha = github.commit_file(
-            file.path, new_text, f"content: обновить блок {block} (admin bot)"
+            file.path,
+            new_text,
+            f"feat: обновить блок {block} через админ-бота",
+            sha=file.sha,
         )
     except github.GitHubError as exc:
         await message.answer(f"Ошибка GitHub: {exc}")
         return
     await message.answer(f"Блок «{block}» обновлён, коммит {sha[:7]}. Запускаю деплой…")
-    await message.answer(await deploy_and_report())
+    await message.answer(await deploy_and_report(sha, message))
+
+
+@router.message(Command("text"))
+async def cmd_text(message: Message) -> None:
+    """Произвольная правка текста в index.html: /text <фрагмент> <новый текст>."""
+    if not await guard(message):
+        return
+    args = (message.text or "").split(maxsplit=2)
+    if len(args) < 3:
+        await message.answer(
+            "Формат: /text «фрагмент» «новый текст»\n"
+            f"Файл: {CONFIG.github_file_path}\n"
+            "Фрагмент ищется как есть; текст будет экранирован для HTML."
+        )
+        return
+    needle, value = args[1], args[2].strip()
+    try:
+        file = github.get_file(CONFIG.github_file_path)
+        if needle not in file.text:
+            await message.answer(
+                f"Фрагмент «{needle[:120]}» не найден в {CONFIG.github_file_path}."
+            )
+            return
+        count = file.text.count(needle)
+        escaped = html.escape(value, quote=False)
+        new_text = file.text.replace(needle, escaped)
+        sha = github.commit_file(
+            file.path,
+            new_text,
+            "feat: правка текста в index.html через админ-бота",
+            sha=file.sha,
+        )
+    except github.GitHubError as exc:
+        await message.answer(f"Ошибка GitHub: {exc}")
+        return
+    await message.answer(
+        f"Заменено вхождений: {count}. Коммит {sha[:7]}. Запускаю деплой…"
+    )
+    await message.answer(await deploy_and_report(sha, message))
 
 
 @router.message(Command("photo"))
 async def cmd_photo(message: Message) -> None:
-    if not is_admin(message):
+    if not await guard(message):
         return
     args = (message.text or "").split(maxsplit=1)
     if len(args) < 2:
         await message.answer(
-            "Формат: /photo <имя-блока>, затем пришлите изображение.\n"
-            "Имя должно совпадать с data-content у <img> в index.html."
+            "Формат: /photo «имя-блока», затем пришлите изображение.\n"
+            "Имя должно совпадать с data-content у &lt;img&gt; в index.html."
         )
         return
     message.bot._pending_block = args[1]  # type: ignore[attr-defined]
@@ -155,7 +223,7 @@ async def cmd_photo(message: Message) -> None:
 
 @router.message(F.photo)
 async def on_photo(message: Message) -> None:
-    if not is_admin(message):
+    if not await guard(message):
         return
     pending = getattr(message.bot, "_pending_block", None)
     if pending is None:
@@ -172,7 +240,7 @@ async def on_photo(message: Message) -> None:
         content = base64.b64encode(data).decode("ascii")
         url = f"{github.API}/repos/{CONFIG.github_repo}/contents/{CONFIG.github_assets_dir}/{filename}"
         payload = {
-            "message": f"assets: фото для блока {pending} (admin bot)",
+            "message": f"feat: фото для блока {pending} через админ-бота",
             "content": content,
             "branch": CONFIG.github_branch,
         }
@@ -188,25 +256,30 @@ async def on_photo(message: Message) -> None:
         if count == 0:
             await message.answer(f"В {CONFIG.github_file_path} нет изображения для блока «{pending}».")
             return
-        github.commit_file(index.path, new_text, f"assets: фото для блока {pending} (admin bot)")
+        github.commit_file(
+            index.path,
+            new_text,
+            f"feat: фото для блока {pending} через админ-бота",
+            sha=index.sha,
+        )
     except Exception as exc:  # noqa: BLE001
         await message.answer(f"Не удалось загрузить фото: {exc}")
         return
     message.bot._pending_block = None  # type: ignore[attr-defined]
     await message.answer("Фото загружено и подставлено. Запускаю деплой…")
-    await message.answer(await deploy_and_report())
+    await message.answer(await deploy_and_report(None, message))
 
 
 @router.message(Command("deploy"))
 async def cmd_deploy(message: Message) -> None:
-    if not is_admin(message):
+    if not await guard(message):
         return
-    await message.answer(await deploy_and_report())
+    await message.answer(await deploy_and_report(None, message))
 
 
 @router.message(Command("status"))
 async def cmd_status(message: Message) -> None:
-    if not is_admin(message):
+    if not await guard(message):
         return
     try:
         runs = github.list_workflow_runs(per_page=5)
@@ -218,48 +291,60 @@ async def cmd_status(message: Message) -> None:
         return
     lines = ["Последние деплои:"]
     for run in runs:
+        conclusion = run.get("conclusion") or run.get("status") or "?"
+        mark = CONCLUSION_MARK.get(conclusion, "•")
+        name = run.get("name") or "workflow"
+        when = (run.get("created_at") or "")[:16].replace("T", " ")
         lines.append(
-            f"• {run.get('name')} — {run.get('status')}/{run.get('conclusion')} "
-            f"— {run.get('head_sha', '')[:7]} — {run.get('html_url', '')}"
+            f"\n{mark} <b>{name}</b> — {conclusion}\n"
+            f"{when}\n{run.get('html_url', '')}"
         )
-    await message.answer("\n".join(lines))
+    await message.answer("\n".join(lines), parse_mode=ParseMode.HTML)
 
 
-@router.message(Command("delete_my_data"))
-async def cmd_delete_my_data(message: Message) -> None:
-    await message.answer(
-        "Запрос принят. Данные по вашей подписке удалены.",
-        reply_markup=ReplyKeyboardRemove(),
-    )
-
-
-@router.message()
-async def on_other(message: Message) -> None:
-    if not is_admin(message):
+@router.message(Command("revoke"))
+async def cmd_revoke(message: Message) -> None:
+    """Снять доступ: /revoke — свой, /revoke <telegram_id> — чужой."""
+    if not await guard(message):
         return
-    await message.answer("Не понимаю команду. Напишите /start.")
+    args = (message.text or "").split(maxsplit=1)
+    user = message.from_user
+    if len(args) > 1 and args[1].strip().isdigit():
+        target = int(args[1].strip())
+    else:
+        target = user.id if user else 0
+    removed = remove_state_admin(target)
+    if removed:
+        await message.answer(
+            f"Доступ для Telegram ID {target} снят.\n"
+            "Вернуть доступ можно переменной TELEGRAM_ADMIN_IDS."
+        )
+    else:
+        await message.answer(
+            f"Для Telegram ID {target} записи в whitelist не было "
+            "(или он задан через TELEGRAM_ADMIN_IDS — тогда снять его надо в окружении)."
+        )
 
 
 def replace_block(text: str, block: str, value: str) -> tuple[str, int]:
-    """Заменяет содержимое элемента с data-content="block" (рекурсивно, без regex по вложенным тегам)."""
-    marker = f'data-content="{block}"'
-    idx = text.find(marker)
-    if idx == -1:
-        return text, 0
-    open_end = text.find(">", idx)
-    if open_end == -1:
-        return text, 0
-    head = text.rfind("<", 0, idx)
-    name = "p"
-    if head != -1:
-        found = re.match(r"<(\w+)", text[head:])
-        if found:
-            name = found.group(1)
-    close = text.find(f"</{name}>", open_end)
-    if close == -1:
-        return text, 0
-    escaped = html.escape(value, quote=False)
-    return text[: open_end + 1] + escaped + text[close:], 1
+    pattern = re.compile(
+        rf'(<\w+[^>]*data-content="{re.escape(block)}"[^>]*>)(.*?)(</\w+>)',
+        re.DOTALL,
+    )
+
+    def repl(match: re.Match[str]) -> str:
+        return match.group(1) + html.escape(value, quote=False) + match.group(3)
+
+    new_text, count = pattern.subn(repl, text, count=1)
+    if count:
+        return new_text, count
+    # Запасной вариант: самозакрывающийся тег с data-content.
+    pattern = re.compile(
+        rf'(<\w+[^>]*data-content="{re.escape(block)}"[^>]*?)(/?>)(.*?)(</\w+>)',
+        re.DOTALL,
+    )
+    new_text, count = pattern.subn(rf"\1\2{html.escape(value, quote=False)}\4", text, count=1)
+    return new_text, count
 
 
 def replace_img(text: str, block: str, path: str) -> tuple[str, int]:
@@ -268,23 +353,86 @@ def replace_img(text: str, block: str, path: str) -> tuple[str, int]:
     return new_text, count
 
 
-async def deploy_and_report() -> str:
-    try:
-        github.dispatch_workflow("deploy.yml")
-    except github.GitHubError as exc:
-        return f"Не удалось запустить workflow: {exc}"
-    run = await asyncio.to_thread(github.wait_for_run, None, 180)
-    if not run:
-        return "Workflow запущен, статус пока не вернулся. Посмотрите в GitHub → Actions."
-    return (
-        f"Деплой завершён: {run.get('status')}/{run.get('conclusion')}\n"
-        f"{run.get('html_url', '')}"
+DEPLOY_WORKFLOW = "deploy.yml"
+DEPLOY_WORKFLOW_NAME = "Deploy site"
+
+
+def _run_report(run: dict) -> str:
+    conclusion = run.get("conclusion") or run.get("status") or "?"
+    mark = CONCLUSION_MARK.get(conclusion, "•")
+    return f"Деплой завершён: {mark} {conclusion}\n{run.get('html_url', '')}"
+
+
+async def wait_for_deploy(commit_sha: str | None, timeout: int = 180) -> str:
+    """Ждёт run'а деплоя по коммиту (push сам запускает workflow)."""
+    run = await asyncio.to_thread(
+        github.wait_for_run, commit_sha, timeout, DEPLOY_WORKFLOW_NAME
     )
+    if run and run.get("status") == "completed":
+        return _run_report(run)
+    if run:
+        return (
+            f"Деплой ещё выполняется ({run.get('status')}).\n"
+            f"{run.get('html_url', '')}"
+        )
+    return "Workflow запущен, статус пока не вернулся. Смотрите GitHub → Actions."
+
+
+def touch_commit() -> str:
+    """Пустой коммит-«пинг», который запускает деплой по push (paths: site/**)."""
+    file = github.get_file(CONFIG.github_file_path)
+    marker = "<!--deploy-->"
+    text = file.text
+    if marker in text:
+        text = text.replace(marker, f"<!--deploy {marker}-->")
+    else:
+        text = text.rstrip("\n") + f"\n{marker}\n"
+    return github.commit_file(
+        file.path,
+        text,
+        "feat: редеплой лендинга через админ-бота",
+        sha=file.sha,
+    )
+
+
+async def deploy_and_report(commit_sha: str | None = None, message: Message | None = None) -> str:
+    """Запускает/дожидается деплоя.
+
+    Workflow деплоя стартует сам по push в main (paths: site/**), поэтому сначала
+    ждём run по коммиту. Если workflow_dispatch недоступен для токена (403) —
+    делаем «пинг»-коммит, который снова запускает деплой.
+    """
+    if commit_sha:
+        report = await wait_for_deploy(commit_sha, timeout=180)
+        if "не вернулся" not in report:
+            return report
+    try:
+        github.dispatch_workflow(DEPLOY_WORKFLOW)
+    except github.GitHubError as exc:
+        # Частая причина — у токена нет прав Actions: write. Тогда деплой
+        # запускаем коммитом-«пингом» (push сам вызывает workflow).
+        try:
+            sha = await asyncio.to_thread(touch_commit)
+        except github.GitHubError as inner:
+            return (
+                f"Не удалось запустить workflow: {exc}\n"
+                f"И коммит-пинг не прошёл: {inner}"
+            )
+        if message is not None:
+            await message.answer(
+                "Запуск workflow недоступен для токена (нет прав Actions), "
+                "деплой запущен коммитом-пингом."
+            )
+        return await wait_for_deploy(sha, timeout=180)
+    return await wait_for_deploy(commit_sha, timeout=180)
 
 
 async def main() -> None:
     CONFIG.validate()
-    bot = Bot(token=CONFIG.telegram_token, parse_mode=ParseMode.HTML)
+    bot = Bot(
+        token=CONFIG.telegram_token,
+        default=DefaultBotProperties(parse_mode=ParseMode.HTML),
+    )
     dp = Dispatcher()
     dp.include_router(router)
     await bot.set_my_commands(
@@ -292,11 +440,17 @@ async def main() -> None:
             BotCommand(command="start", description="Справка"),
             BotCommand(command="list", description="Список блоков"),
             BotCommand(command="set", description="Изменить текст блока"),
+            BotCommand(command="text", description="Правка текста в index.html"),
             BotCommand(command="photo", description="Заменить картинку блока"),
             BotCommand(command="deploy", description="Запустить деплой"),
             BotCommand(command="status", description="Статус деплоев"),
+            BotCommand(command="revoke", description="Снять доступ"),
         ]
     )
+    me = await bot.get_me()
+    log.info("запущен админ-бот @%s (id %s)", me.username, me.id)
+    if CONFIG.bootstrap_mode:
+        log.info("bootstrap-режим: whitelist пуст, доступ выдастся первому написавшему")
     webhook = os.getenv("BOT_WEBHOOK", "")
     if webhook:
         await bot.set_webhook(webhook, secret_token=CONFIG.webhook_secret or None)

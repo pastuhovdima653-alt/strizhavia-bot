@@ -22,3 +22,7 @@ bot-backend/.wrangler/
 
 .wrangler/
 node_modules/
+
+# Состояние админ-бота и логи
+bot/state/
+bot/logs/

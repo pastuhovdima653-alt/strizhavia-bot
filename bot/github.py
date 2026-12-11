@@ -47,14 +47,19 @@ def get_file(path: str) -> FileContent:
     return FileContent(path=data["path"], text=text, sha=data["sha"])
 
 
-def commit_file(path: str, text: str, message: str) -> str:
-    """Коммитит текст в файл репозитория. Возвращает SHA коммита."""
+def commit_file(path: str, text: str, message: str, sha: str | None = None) -> str:
+    """Коммитит текст в файл репозитория. Возвращает SHA коммита.
+
+    sha — текущий blob SHA файла; без него GitHub отклоняет запрос (422).
+    """
     encoded = base64.b64encode(text.encode("utf-8")).decode("ascii")
     payload = {
         "message": message,
         "content": encoded,
         "branch": CONFIG.github_branch,
     }
+    if sha:
+        payload["sha"] = sha
     url = f"{API}/repos/{CONFIG.github_repo}/contents/{path}"
     with httpx.Client(timeout=30.0) as client:
         resp = client.put(url, headers=HEADERS | _auth(), json=payload)
@@ -85,14 +90,21 @@ def dispatch_workflow(workflow_id: str, ref: str | None = None) -> dict[str, Any
     return {"ok": True}
 
 
-def wait_for_run(commit_sha: str | None = None, timeout: int = 180) -> dict[str, Any]:
-    """Ждёт завершения последнего run'а (по коммиту или по времени старта)."""
+def wait_for_run(
+    commit_sha: str | None = None,
+    timeout: int = 180,
+    workflow_name: str | None = "Deploy site",
+) -> dict[str, Any]:
+    """Ждёт завершения run'а (по коммиту и/или имени workflow)."""
     deadline = time.time() + timeout
     last: dict[str, Any] = {}
     while time.time() < deadline:
-        runs = list_workflow_runs(per_page=5)
+        runs = list_workflow_runs(per_page=10)
         if commit_sha:
-            runs = [r for r in runs if r.get("head_sha") == commit_sha] or runs
+            runs = [r for r in runs if r.get("head_sha") == commit_sha]
+        if workflow_name:
+            named = [r for r in runs if r.get("name") == workflow_name]
+            runs = named or runs
         if runs:
             last = runs[0]
             if last.get("status") == "completed":

@@ -1,82 +1,114 @@
-# Админ-бот: правка лендинга через Telegram
+# Админ-бот «Стриж Авиабилеты»
 
-Задача: Леонид пишет боту в Telegram («поменяй заголовок», «новое фото») → бот коммитит
-изменение в `main` → GitHub Actions деплоит сайт → бот пишет в Telegram статус деплоя.
+Служебный Telegram-бот для правки лендинга «Стриж Авиабилеты»:
+админ пишет боту → бот меняет `site/index.html` → коммит в `main` →
+GitHub Actions деплоит сайт (Cloudflare Pages) → бот отдаёт статус.
 
-## Почему aiogram 3
-
-Выбран **aiogram 3** (async, `Dispatcher`/`Router`, `FSM` из коробки, официальная документация
-на русском). Альтернатива — `python-telegram-bot` (sync, `JobQueue`): она проще в установке,
-но хуже масштабируется на длинные polling-сессии и в ней сложнее разделить хендлеры.
-Учитывая, что бот работает один на VPS за ~332 ₽/мес (или вообще на бесплатном Worker),
-async-вариант с aiogram — меньше сюрпризов при перезапусках и таймаутах.
-
-Второй довод: aiogram 3 умеет работать и в webhook-режиме (`set_webhook`), если бот
-размещён за HTTPS — это даёт вариант без публичного IP.
-
-## Установка
-
-```bash
-cd bot
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env   # заполнить
-```
-
-## Переменные окружения
-
-| Переменная | Обязательна | Значение |
-|---|---|---|
-| `TELEGRAM_BOT_TOKEN` | да | токен от @BotFather |
-| `TELEGRAM_ADMIN_IDS` | да | whitelist Telegram ID через запятую, например `11111111,22222222`. Узнать свой: @userinfobot |
-| `GITHUB_TOKEN` | да | fine-grained Personal Access Token: репозиторий → **Contents: Read and write** |
-| `GITHUB_REPO` | да | `owner/name` |
-| `GITHUB_BRANCH` | нет | `main` |
-| `GITHUB_FILE_PATH` | нет | `site/index.html` |
-| `GITHUB_ASSETS_DIR` | нет | `site/assets` |
-| `WEBHOOK_SECRET` | нет | секрет для `setWebhook` |
-| `BOT_WEBHOOK` | нет | если задан — бот работает в webhook-режиме |
-
-Токен бота и PAT **не хранятся в репозитории**. Файл `.env` добавьте в `.gitignore`.
-
-## Запуск
-
-```bash
-cd bot
-python main.py            # long polling
-```
-
-Webhook-режим (за HTTPS-прокси):
-
-```bash
-BOT_WEBHOOK=https://example.com/hook python main.py
-```
+Бот: **@strizhavia_admin_bot** (отдельный от клиентского бота, свой токен).
 
 ## Команды
 
-- `/start` — справка
-- `/list` — текущие тексты всех редактируемых блоков
-- `/set <блок> <новый текст>` — заменить текст блока и задеплоить
-- `/photo <блок>` — затем прислать фото: бот загрузит его в `site/assets/` и подставит
-  в `<img data-content="<блок>">`
-- `/deploy` — запустить деплой вручную
-- `/status` — последние запуски workflow
+| Команда | Что делает |
+|---|---|
+| `/start` | справка |
+| `/list` | текущие тексты редактируемых блоков |
+| `/set <блок> <текст>` | заменить текст блока (`data-content="..."` в `site/index.html`) |
+| `/text <фрагмент> <новый текст>` | произвольная правка текста в `site/index.html` |
+| `/photo <блок>` | прислать фото — бот положит его в `site/assets` и подставит в блок |
+| `/deploy` | запустить деплой вручную |
+| `/status` | последние деплои: статус (🟢/🔴) и ссылка на run |
+| `/revoke [id]` | снять доступ администратора (без id — свой) |
 
-Редактируются элементы с атрибутом `data-content="имя"` в `site/index.html`:
-`hero_h1`, `hero_lead`, `how_h2`, `how_lead`, `join_h2`, `join_lead`, `cta_final_h2`, `cta_final_text`.
+Блоки: `hero_h1`, `hero_lead`, `how_h2`, `how_lead`, `join_h2`, `join_lead`,
+`cta_final_h2`, `cta_final_text`.
 
-## Безопасность
+## Настройка
 
-- Доступ — только по whitelist `TELEGRAM_ADMIN_IDS`; все прочие сообщения игнорируются.
-- Токены — только в переменных окружения.
-- Деплой идёт через workflow `deploy.yml` с окружением `production`; если в GitHub Environment
-  включены **Required reviewers**, публикация потребует ручного подтверждения — это
-  рекомендуемый режим: бот сам коммитит, но релиз подтверждает человек.
-- Каждое изменение — отдельный коммит с понятным сообщением: история правок видна в GitHub.
+```bash
+cd bot
+cp .env.example .env   # заполнить токены
+```
 
-## Ограничения
+Обязательные переменные: `TELEGRAM_ADMIN_BOT_TOKEN`, `GITHUB_TOKEN`, `GITHUB_REPO`.
+Опционально: `TELEGRAM_ADMIN_IDS` (whitelist), `GITHUB_BRANCH` (main),
+`GITHUB_FILE_PATH` (site/index.html), `GITHUB_ASSETS_DIR` (site/assets),
+`WEBHOOK_SECRET`, `BOT_WEBHOOK`.
 
-- Бот правит только текстовые блоки с `data-content` и картинки с `<img data-content>`.
-  Для более сложных правок (структура секций) нужен ручной коммит или расширение `BLOCKS`.
-- Одновременные правки одного блока перетирают друг друга (обычный last-write-wins) —
-  это осознанно: правки делает один админ.
+Если `TELEGRAM_ADMIN_IDS` пуст, бот работает в **bootstrap-режиме**: первый
+написавший боту получает ответ «Ваш Telegram ID: <id>», его ID сохраняется в
+`bot/state/admins.json` (`user:<id>`), и дальше бот работает только с ним.
+`/revoke` снимает доступ.
+
+## Запуск
+
+### Разовый запуск
+
+```bash
+cd bot
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt
+python main.py
+```
+
+### Фоновый запуск (nohup) в песочнице
+
+```bash
+cd bot
+mkdir -p logs state
+nohup .venv/bin/python main.py >> logs/bot.log 2>&1 &
+echo $! > state/bot.pid
+tail -f logs/bot.log
+```
+
+Перезапуск:
+
+```bash
+cd bot
+[ -f state/bot.pid ] && kill "$(cat state/bot.pid)" 2>/dev/null
+nohup .venv/bin/python main.py >> logs/bot.log 2>&1 &
+echo $! > state/bot.pid
+```
+
+### Автоперезапуск: systemd (systemd-подобная схема)
+
+Файл `bot/strizh-admin-bot.service`:
+
+```ini
+[Unit]
+Description=Стриж Авиабилеты — админ-бот
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=www-data
+WorkingDirectory=/opt/strizhavia-bot/bot
+EnvironmentFile=/opt/strizhavia-bot/bot/.env
+ExecStart=/opt/strizhavia-bot/bot/.venv/bin/python main.py
+Restart=always
+RestartSec=10
+StandardOutput=append:/var/log/strizh-admin-bot.log
+StandardError=append:/var/log/strizh-admin-bot.log
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Установка:
+
+```bash
+sudo cp bot/strizh-admin-bot.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now strizh-admin-bot
+sudo systemctl status strizh-admin-bot
+journalctl -u strizh-admin-bot -f
+```
+
+Альтернатива без systemd — `supervisord` (`autostart=true`, `autorestart=true`)
+или `screen -dmS strizh-admin-bot bash -lc 'cd /opt/strizhavia-bot/bot && .venv/bin/python main.py'`.
+
+## Важно
+
+* Токен админ-бота **нельзя** ставить на webhook, пока он работает через long polling.
+* Основной клиентский бот живёт на отдельном токене — не смешивать.
+* `.env` и `bot/state/` не коммитятся (см. `.gitignore`).
