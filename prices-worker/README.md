@@ -24,17 +24,24 @@ KV namespace `PRICES` (id `8a5f248bdef94100bf9c6e7999425605`), cron `0 * * * *` 
 
 ## Источники цен (проверено curl-ом)
 
-1. **Travelpayouts Data API** — реальные цены, **требует токен**:
+1. **Авиакасса — работает БЕЗ ключа и без регистрации, отдаёт реальные цены по датам** (основной источник):
+   * `GET https://www.aviakassa.com/api/v4/avia/prices-calendar/date-prices-by-categories?calendar_date_start=2027-01-01&calendar_date_end=2027-01-31&departure_airport_iata_code=UUS&arrival_airport_iata_code=SVO`
+   * ответ: `{"success":true,"data":{"19947..30806":[{"date":"2027-01-02","price":19947}, …]}}` — цены по каждой дате, ₽;
+   * важно: Южно-Сахалинск у Авиакассы = **UUS** (по коду `UFO` их база пустая, код подставляется автоматически);
+   * данные есть примерно на 90 дней вперёд, поэтому календарь показывает те даты, где есть перелёты.
+2. **Travelpayouts Data API** — реальные цены, **требует токен**:
    * `GET https://api.travelpayouts.com/v1/prices/calendar?depart_date=2026-12&origin=UFO&destination=SVO&calendar_type=departure_date&currency=RUB&one_way=true&token=…`
    * без токена → `HTTP 401 {"error":"Unauthorized"}`
    * запасной вариант: `GET https://api.travelpayouts.com/aviasales/v3/prices_for_dates?origin=…&destination=…&departure_at=YYYY-MM-DD&one_way=true&currency=rub&token=…`
-2. **Aviasales explore-api** — ключ не нужен, но на практике отдаёт пустой `prices`:
+3. **Aviasales explore-api** — ключ не нужен, но на практике отдаёт пустой `prices`:
    * `GET https://explore-api.aviasales.com/api/v7/calendar.json?origin_iata=UFO&origin_type=airport&destination_iata=SVO&destination_type=airport&brand=AS&locale=ru_RU&currency=rub&one_way=true&depart_date_from=…&depart_date_to=…`
-3. **Демо-режим** — детерминированные цены, помечены источником `demo` (видно в Mini App и в подписи графика).
+4. **Демо-режим** — детерминированные цены, помечены источником `demo` (видно в Mini App и в подписи графика).
 
-Порядок: Travelpayouts → Aviasales explore-api → demo.
+Порядок: Авиакасса → Travelpayouts (если задан токен) → Aviasales explore-api → demo.
 
-### Как включить реальные цены (нужен Дима)
+### Как получить ещё один источник (необязательно, нужен Дима)
+
+Авиакасса уже работает без ключа. Если нужен Travelpayouts:
 
 1. Зарегистрироваться на <https://www.travelpayouts.com> и получить токен Data API.
 2. Положить его в секрет воркера (ни в коде, ни в git):
@@ -46,10 +53,17 @@ npx wrangler deploy
 ```
 
 Код менять не нужно: `src/providers.js` подхватит токен автоматически, метка источника в Mini App
-станет `travelpayouts`, а демо-цены исчезнут.
+станет `travelpayouts`.
 
-Текущие цены в календаре заполнены реальными оценками (источник `spru_aggregator`, `scripts/seed_prices.py`),
-поэтому Mini App работает уже сейчас.
+### Руччное обновление цен
+
+```bash
+curl 'https://strizh-prices.strizhavia.workers.dev/api/refresh?origin=UFO&destination=SVO'
+curl 'https://strizh-prices.strizhavia.workers.dev/api/refresh'   # один маршрут по кругу (час)
+```
+
+Cron `0 * * * *` обновляет по 3 маршрута за час (ограничение числа подзапросов Workers), за 3 часа
+проходит весь список.
 
 ## Telegram-интерфейс (безопасный, свой бот)
 

@@ -55,6 +55,23 @@ export default {
           updated_at: env.PRICES ? await env.PRICES.get('meta:updated') : null,
         });
       }
+      if (p === '/api/refresh') {
+        const origin = (url.searchParams.get('origin') || '').toUpperCase();
+        const destination = (url.searchParams.get('destination') || '').toUpperCase();
+        const from = url.searchParams.get('from');
+        const to = url.searchParams.get('to');
+        const [dFrom, dTo] = defaultPeriod();
+        const routes = await getRoutes(env);
+        const list = origin && destination
+          ? [{ origin, destination }]
+          : routes.slice(hourIndex(routes.length), hourIndex(routes.length) + 1);
+        const results = [];
+        for (const route of list) {
+          results.push(await refreshRoute(env, route, from || dFrom, to || dTo));
+        }
+        if (env.PRICES) await env.PRICES.put('meta:updated', new Date().toISOString());
+        return json({ ok: true, results });
+      }
       if (p === '/api/routes') {
         return json({ routes: await getRoutes(env) });
       }
@@ -217,11 +234,19 @@ async function refreshRoute(env, route, from, to) {
   };
 }
 
+/** Смещение по маршрутам: чтобы уложиться в лимит подзапросов, за час обновляем часть маршрутов. */
+function hourIndex(len) {
+  if (!len) return 0;
+  return new Date().getUTCHours() % len;
+}
+
 async function refreshAll(env) {
   const routes = await getRoutes(env);
   const [from, to] = defaultPeriod();
   const results = [];
-  for (const route of routes) {
+  // За одну инвокацию берём 3 маршрута (лимит подзапросов Workers), остальные — на следующих часах.
+  const batch = routes.slice(hourIndex(routes.length), hourIndex(routes.length) + 3);
+  for (const route of batch) {
     try {
       results.push(await refreshRoute(env, route, from, to));
     } catch (err) {

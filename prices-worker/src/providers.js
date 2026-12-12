@@ -10,14 +10,42 @@
  *  2) Aviasales explore-api (ключ НЕ нужен) — эндпоинт живой, отвечает JSON:
  *       GET https://explore-api.aviasales.com/api/v7/calendar.json?origin_iata=UFO&origin_type=airport&destination_iata=SVO&destination_type=airport&brand=AS&locale=ru_RU&currency=rub&one_way=true&depart_date_from=2026-12-01&depart_date_to=2026-12-31
  *         → HTTP 200 {"prices":[...]}; с нашими запросами массив приходит пустым.
- *  3) demo — детерминированные значения, метка источника "demo" (видно в Mini App).
+ *  3) Авиакасса (ключ НЕ нужен) — РАБОТАЕТ, реальные цены по датам:
+ *       GET https://www.aviakassa.com/api/v4/avia/prices-calendar/date-prices-by-categories
+ *           ?calendar_date_start=2027-01-01&calendar_date_end=2027-01-31
+ *           &departure_airport_iata_code=UUS&arrival_airport_iata_code=SVO
+ *       → 200 {"success":true,"data":{"19947..30806":[{"date":"2027-01-02","price":19947}]}}
+ *       Южно-Сахалинск у них = UUS (по UFO пусто).
+ *  4) demo — детерминированные значения, метка источника "demo" (видно в Mini App).
  *
- * Порядок: токен Travelpayouts → Aviasales explore-api (без ключа) → demo.
+ * Порядок: Авиакасса → Travelpayouts (если есть токен) → Aviasales explore-api → demo.
  */
+
+/**
+ * КАЛЕНДАРЬ ЦЕН AVIАКАССЫ — работает БЕЗ ключа и без регистрации (проверено 2026-12):
+ *   GET https://www.aviakassa.com/api/v4/avia/prices-calendar/date-prices-by-categories
+ *       ?calendar_date_start=2027-01-01&calendar_date_end=2027-01-31
+ *       &departure_airport_iata_code=UUS&arrival_airport_iata_code=SVO
+ *   → 200 {"success":true,"data":{"19947..30806":[{"date":"2027-01-02","price":19947}, ...]}}
+ * Южно-Сахалинск у Авиакассы обозначен UUS (UFO в их базе пусто).
+ */
+const AK_CALENDAR = 'https://www.aviakassa.com/api/v4/avia/prices-calendar/date-prices-by-categories';
 
 const TP_CALENDAR = 'https://api.travelpayouts.com/v1/prices/calendar';
 const TP_DATES = 'https://api.travelpayouts.com/aviasales/v3/prices_for_dates';
 const AS_CALENDAR = 'https://explore-api.aviasales.com/api/v7/calendar.json';
+
+/** Синонимы кодов аэропортов (Авиакасса знает Южно-Сахалинск как UUS). */
+const AIRPORT_ALIASES = {
+  UFO: 'UUS',
+  YXE: 'UUS',
+  UUS: 'UUS',
+};
+
+function akAirport(code) {
+  const c = String(code || '').toUpperCase();
+  return AIRPORT_ALIASES[c] || c;
+}
 
 const DATE_FIELDS = ['departure_date', 'depart_date', 'departure_at', 'date', 'day'];
 const PRICE_FIELDS = ['value', 'price', 'price_rub', 'min_price', 'amount'];
@@ -139,6 +167,64 @@ async function aviasalesExplore({ origin, destination, from, to }) {
   return normalizePrices(items);
 }
 
+/** Авиакасса: календарь цен по датам, без ключа. */
+async function aviakassaCalendar({ origin, destination, from, to }) {
+  const map = new Map();
+  const chunks = monthChunks(from, to);
+  for (const [cFrom, cTo] of chunks) {
+    const params = new URLSearchParams({
+      calendar_date_start: cFrom,
+      calendar_date_end: cTo,
+      departure_airport_iata_code: akAirport(origin),
+      arrival_airport_iata_code: akAirport(destination),
+      lang: 'ru',
+      partner: 'AKV4',
+    });
+    const resp = await fetch(`${AK_CALENDAR}?${params.toString()}`, {
+      headers: {
+        'Accept': 'application/json',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+        'Accept-Language': 'ru-RU,ru;q=0.9',
+      },
+    });
+    if (!resp.ok) {
+      const body = await resp.text().catch(() => '');
+      throw new Error(`aviakassa/calendar ${resp.status}: ${body.slice(0, 120)}`);
+    }
+    const data = await resp.json();
+    const rows = [];
+    const payload = data && data.data;
+    if (Array.isArray(payload)) {
+      rows.push(...payload);
+    } else if (payload && typeof payload === 'object') {
+      // Ответ разложен по ценовым категориям: {"19947..30806":[{date,price}, ...]}
+      for (const group of Object.values(payload)) {
+        if (Array.isArray(group)) rows.push(...group);
+      }
+    }
+    for (const [date, price] of normalizePrices(rows)) map.set(date, price);
+  }
+  return map;
+}
+
+/** Разбивает период на куски по календарным месяцам. */
+function monthChunks(from, to) {
+  const out = [];
+  const start = new Date(`${from}T00:00:00Z`);
+  const end = new Date(`${to}T00:00:00Z`);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) return [[from, to]];
+  let cur = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1));
+  while (cur <= end) {
+    const monthStart = new Date(Date.UTC(cur.getUTCFullYear(), cur.getUTCMonth(), 1));
+    const monthEnd = new Date(Date.UTC(cur.getUTCFullYear(), cur.getUTCMonth() + 1, 0));
+    const s = monthStart < start ? start : monthStart;
+    const e = monthEnd > end ? end : monthEnd;
+    out.push([s.toISOString().slice(0, 10), e.toISOString().slice(0, 10)]);
+    cur = new Date(Date.UTC(cur.getUTCFullYear(), cur.getUTCMonth() + 1, 1));
+  }
+  return out;
+}
+
 /** Демо-цены: детерминированные, явно помечены источником "demo". */
 function demoPrices({ origin, destination, from, to }) {
   const map = new Map();
@@ -160,6 +246,17 @@ function demoPrices({ origin, destination, from, to }) {
 export async function collectPrices({ origin, destination, from, to, env }) {
   const errors = [];
   const token = (env && (env.TRAVELPAYOUTS_TOKEN || env.AVIASALES_TOKEN)) || '';
+
+  // 1) Авиакасса — работает без ключа, отдаёт реальные цены по датам.
+  try {
+    const map = await aviakassaCalendar({ origin, destination, from, to });
+    if (map.size) {
+      return { ok: true, source: 'aviakassa', prices: map, errors };
+    }
+    errors.push('aviakassa/calendar: пустой ответ');
+  } catch (err) {
+    errors.push(`aviakassa/calendar: ${err && err.message ? err.message : String(err)}`);
+  }
 
   if (token) {
     for (const [name, fn] of [
@@ -194,7 +291,7 @@ export async function collectPrices({ origin, destination, from, to, env }) {
     ok: false,
     source: 'demo',
     prices: demoPrices({ origin, destination, from, to }),
-    note: 'Демо-цены: реальный источник требует TRAVELPAYOUTS_TOKEN (см. README).',
+    note: 'Демо-цены: реальные источники (Авиакасса, Travelpayouts, Aviasales) не вернули данных по этому маршруту.',
     errors,
   };
 }
@@ -203,6 +300,7 @@ export async function collectPrices({ origin, destination, from, to, env }) {
 export function providerStatus(env) {
   const token = (env && (env.TRAVELPAYOUTS_TOKEN || env.AVIASALES_TOKEN)) || '';
   return {
+    aviakassa: 'доступен без ключа (реальные цены по датам, Южно-Сахалинск = UUS)',
     travelpayouts: token ? 'token установлен' : 'нужен TRAVELPAYOUTS_TOKEN',
     aviasales_explore: 'доступен без ключа (может вернуть пустой prices)',
     demo: 'всегда доступен, цены помечены как demo',
