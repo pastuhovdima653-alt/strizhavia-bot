@@ -1,773 +1,864 @@
 /**
- * Mini App «Календарь цен» — HTML/CSS/JS.
- * Тёмная бирюзовая гамма, крупные числа, итоговый блок по маршруту,
- * календарь и график на одном экране, без горизонтальной прокрутки на 430 px.
- * Работает и как обычная страница, и как Telegram Mini App (window.Telegram.WebApp).
+ * Mini App «Стриж Авиабилеты» — формат старого меню (legacy-ui/foreign.html),
+ * под наше API.
+ *
+ * Взят старый интерфейс как есть: та же структура, порядок блоков, форма,
+ * расположение полей, вид результатов (карточка поиска → сводка маршрута →
+ * найденные рейсы). Заменён ровно один блок — график цен: вместо столбчатого
+ * мини-графика стоит календарь с цветовой шкалой цен (Ozon Travel-стиль) и
+ * блок статистики.
+ *
+ * API не меняется: /api/prices, /api/summary, /api/places, /api/place,
+ * /api/airlines, /api/routes, /chart.png, /chart.svg, /api/telegram/verify.
  */
 
-const CITIES = [
-  ['UFO', 'Южно-Сахалинск'], ['KHV', 'Хабаровск'], ['IKT', 'Иркутск'], ['VVO', 'Владивосток'],
-  ['SVO', 'Москва'], ['AER', 'Сочи'], ['KGD', 'Калининград'], ['LED', 'Санкт-Петербург'],
-  ['ALA', 'Алматы'], ['NQZ', 'Астана'], ['SCO', 'Актау'], ['CIT', 'Шымкент'],
-  ['TAS', 'Ташкент'], ['SKD', 'Самарканд'], ['FRU', 'Бишкек'], ['TBS', 'Тбилиси'],
-  ['BUS', 'Батуми'], ['EVN', 'Ереван'], ['GYD', 'Баку'], ['MSQ', 'Минск'], ['KIV', 'Кишинёв'],
-  ['IST', 'Стамбул'], ['AYT', 'Анталия'], ['DLM', 'Даламан'], ['GZP', 'Газипаша'],
-  ['DXB', 'Дубай'], ['AUH', 'Абу-Даби'], ['SHJ', 'Шарджа'],
-  ['PEK', 'Пекин'], ['PVG', 'Шанхай'], ['CAN', 'Гуанчжэу'], ['SZX', 'Шэньчжэнь'],
-  ['HKT', 'Пхукет'], ['BKK', 'Бангкок'], ['CNX', 'Чиангмай'], ['USM', 'Самуи'], ['KBV', 'Краби'],
-  ['HAN', 'Ханой'], ['SGN', 'Хошимин'], ['DAD', 'Дананг'], ['CGK', 'Джакарта'], ['DPS', 'Бали'],
-  ['KUL', 'Куала-Лумпур'], ['DEL', 'Дели'], ['BOM', 'Мумбаи'], ['GOI', 'Гоа'],
-  ['TLV', 'Тель-Авив'], ['SSH', 'Шарм-эль-Шейх'], ['HRG', 'Хургада'],
-  ['HND', 'Токио'], ['ICN', 'Сеул'], ['HKG', 'Гонконг'], ['SIN', 'Сингапур'],
-  ['CMB', 'Коломбо'], ['MLE', 'Мале'], ['PNH', 'Пномпень'], ['VTE', 'Вьентьян'],
+import { COUNTRIES, COUNTRY_AIRPORT, CITIES } from './catalog.js';
+
+const MONTHS_SHORT = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+const WEEKDAYS = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
+
+// Пресеты периода поиска — как в старом меню (короткие кнопки под датами).
+const PERIODS = [
+  ['week', 'Неделя'],
+  ['2w', '2 недели'],
+  ['month', 'Месяц'],
+  ['3m', '3 месяца'],
 ];
-
-// Страны и их главные аэропорты (для поиска и списков направлений).
-const COUNTRIES = [
-  ['RU', 'Россия', 'SVO'], ['KZ', 'Казахстан', 'ALA'], ['UZ', 'Узбекистан', 'TAS'],
-  ['KG', 'Киргизия', 'FRU'], ['GE', 'Грузия', 'TBS'], ['AM', 'Армения', 'EVN'],
-  ['AZ', 'Азербайджан', 'GYD'], ['BY', 'Беларусь', 'MSQ'], ['MD', 'Молдова', 'KIV'],
-  ['TR', 'Турция', 'IST'], ['AE', 'ОАЭ', 'DXB'], ['CN', 'Китай', 'PEK'],
-  ['TH', 'Таиланд', 'BKK'], ['VN', 'Вьетнам', 'HAN'], ['KH', 'Камбоджа', 'PNH'],
-  ['LA', 'Лаос', 'VTE'], ['MM', 'Мьянма', 'RGN'], ['ID', 'Индонезия', 'DPS'],
-  ['MY', 'Малайзия', 'KUL'], ['SG', 'Сингапур', 'SIN'], ['IN', 'Индия', 'DEL'],
-  ['IL', 'Израиль', 'TLV'], ['EG', 'Египет', 'HRG'], ['JP', 'Япония', 'HND'],
-  ['KR', 'Южная Корея', 'ICN'], ['HK', 'Гонконг', 'HKG'], ['MO', 'Макао', 'MFM'],
-  ['LK', 'Шри-Ланка', 'CMB'], ['MV', 'Мальдивы', 'MLE'], ['US', 'США', 'JFK'],
-  ['AE2', 'ОАЭ', 'DXB'], ['CZ', 'Чехия', 'PRG'], ['PL', 'Польша', 'WAW'],
-  ['ES', 'Испания', 'MAD'], ['PT', 'Португалия', 'LIS'], ['FR', 'Франция', 'CDG'],
-  ['DE', 'Германия', 'FRA'], ['IT', 'Италия', 'FCO'], ['GB', 'Великобритания', 'LHR'],
-  ['NL', 'Нидерланды', 'AMS'], ['GR', 'Греция', 'ATH'], ['SA', 'Саудовская Аравия', 'JED'],
-  ['QA', 'Катар', 'DOH'], ['JO', 'Иордания', 'AMM'], ['IR', 'Иран', 'IKA'],
-  ['PK', 'Пакистан', 'KHI'], ['NP', 'Непал', 'KTM'], ['MA', 'Марокко', 'CMN'],
-  ['TN', 'Тунис', 'TUN'], ['DZ', 'Алжир', 'ALG'], ['HR', 'Хорватия', 'SPU'],
-  ['RS', 'Сербия', 'BEG'], ['SI', 'Словения', 'LJU'], ['UA', 'Украина', 'IEV'],
-  ['CH', 'Швейцария', 'ZRH'], ['AT', 'Австрия', 'VIE'], ['BE', 'Бельгия', 'BRU'],
-  ['CA', 'Канада', 'YYZ'], ['AU', 'Австралия', 'SYD'], ['NZ', 'Новая Зеландия', 'AKL'],
-  ['FJ', 'Фиджи', 'NAN'], ['ZA', 'ЮАР', 'JNB'], ['KE', 'Кения', 'NBO'],
-  ['TZ', 'Танзания', 'DAR'], ['KZ2', 'Казахстан', 'NQZ'],
-];
-
-const ROUTES = (() => {
-  const out = [];
-  for (const [code, name] of CITIES) {
-    if (code === 'SVO') continue;
-    out.push({ o: code, d: 'SVO', from: name, to: 'Москва' });
-    out.push({ o: 'SVO', d: code, from: 'Москва', to: name });
-  }
-  out.push({ o: 'UFO', d: 'SVO', from: 'Южно-Сахалинск', to: 'Москва' });
-  out.push({ o: 'SVO', d: 'UFO', from: 'Москва', to: 'Южно-Сахалинск' });
-  out.push({ o: 'HKT', d: 'UFO', from: 'Пхукет', to: 'Южно-Сахалинск' });
-  out.push({ o: 'UFO', d: 'HKT', from: 'Южно-Сахалинск', to: 'Пхукет' });
-  out.push({ o: 'UTP', d: 'UFO', from: 'Паттайя', to: 'Южно-Сахалинск' });
-  out.push({ o: 'UFO', d: 'UTP', from: 'Южно-Сахалинск', to: 'Паттайя' });
-  return out;
-})();
-
-const POPULAR_PLACES = ['Паттайя', 'Патонг', 'Таиланд', 'Сочи', 'Калининград', 'Алматы', 'Казахстан', 'Стамбул', 'Турция', 'Дубай', 'ОАЭ', 'Пхукет', 'Бангкок', 'Китай', 'Токио', 'Япония', 'Сочи, Адлер', 'Ко Самуи', 'Вьетнам', 'Индонезия'];
-
-function esc(s) {
-  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-}
 
 export function miniAppHtml(env) {
   const staleHours = Number((env && env.STALE_HOURS) || 6);
-  const routes = JSON.stringify(ROUTES);
+
+  // Справочник для подсказок: страны (код страны + крупный аэропорт) и города.
+  const countryList = Object.entries(COUNTRIES)
+    .filter(([cc]) => COUNTRY_AIRPORT[cc])
+    .map(([cc, name]) => ({ name, code: COUNTRY_AIRPORT[cc], cc, group: 'country' }));
+  const cityList = CITIES.map(([name, code, cc]) => ({ name, code, cc, group: 'city' }));
+  const localList = JSON.stringify([...countryList, ...cityList]);
+  const ccNames = JSON.stringify(COUNTRIES);
+  const periodList = JSON.stringify(PERIODS);
+
   return `<!doctype html>
-<html lang="ru">
+<html lang="ru" data-tone="01">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Стриж Авиабилеты — итог по маршруту</title>
+<meta name="theme-color" content="#091522">
+<title>Стриж — авиабилеты</title>
 <style>
-  :root{
-    --bg:#06211f; --bg2:#081d24; --card:#0d302e; --card2:#11403c; --ink:#eaf7f5; --muted:#8fb3b0;
-    --line:#1d514d; --teal:#2fd6b6; --teal2:#19b394; --amber:#f5b942; --red:#f4685b; --violet:#8f7cf0;
-  }
-  *{box-sizing:border-box}
-  html,body{max-width:100%;overflow-x:hidden}
-  body{margin:0;background:radial-gradient(1200px 600px at 80% -10%, #0d4a44 0%, var(--bg) 60%) fixed;background-color:var(--bg);
-       color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
-  .wrap{max-width:960px;margin:0 auto;padding:14px 12px 56px}
-  header{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
-  .logo{width:36px;height:36px;border-radius:11px;background:linear-gradient(135deg,var(--teal),#1f7fd1);display:grid;place-items:center;color:#04201d;font-weight:800;font-size:18px}
-  h1{font-size:19px;margin:0;letter-spacing:.2px}
-  .sub{color:var(--muted);font-size:13px}
-  .mode{margin-left:auto;font-size:11px;padding:4px 10px;border-radius:999px;background:var(--card2);border:1px solid var(--line);color:var(--muted)}
-  .mode.tg{background:rgba(47,214,182,.14);border-color:var(--teal2);color:var(--teal)}
-  .panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
-  .panel h2{margin:0 0 10px;font-size:16px;display:flex;align-items:center;gap:8px}
-  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
-  .row>div{flex:1 1 150px;min-width:0}
-  label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
-  select,input,button{font:inherit;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:#082724;color:var(--ink);max-width:100%}
-  select{width:100%}
-  button{color:var(--ink);cursor:pointer}
-  button.primary{background:linear-gradient(135deg,var(--teal),var(--teal2));border-color:transparent;color:#04201d;font-weight:700}
-  button.primary:hover{filter:brightness(1.08)}
-  .quick{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-  .quick button{padding:6px 11px;border-radius:999px;font-size:13px;background:#0b3330;border-color:var(--line);color:#bfe6df}
-  .badge{display:inline-block;font-size:12px;padding:4px 10px;border-radius:999px;background:#0b3330;border:1px solid var(--line);color:var(--muted)}
-  .badge.warn{background:rgba(245,185,66,.14);border-color:#8a6a1e;color:var(--amber)}
-  .badge.ok{background:rgba(47,214,182,.14);border-color:var(--teal2);color:var(--teal)}
-  .badge.bad{background:rgba(244,104,91,.14);border-color:#8c3b33;color:var(--red)}
-  .badge.off{opacity:.55}
+:root {
+    color-scheme: dark;
+    font-family: Inter, "Segoe UI", Roboto, Arial, sans-serif;
+    --page: #091522; --panel: #112337; --field: #0b192a; --line: #344d64;
+    --ink: #f5f7fa; --muted: #bed0df; --accent: #69baff;
+    --cheap: #35b06a; --mid: #e0b13c; --high: #e0604b;
+    background: var(--page); color: var(--ink);
+}
+* {box-sizing:border-box}
+[hidden] {display:none!important}
+body {margin:0}
+button, input, select, textarea {font:inherit}
+button, a, input, select {touch-action:manipulation}
+button {cursor:pointer}
+a {color:var(--accent);text-underline-offset:3px}
+:focus-visible {outline:3px solid var(--accent);outline-offset:3px}
+html,body {max-width:100%;overflow-x:hidden}
 
-  /* Итоговый блок */
-  .sumhero{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin-bottom:12px}
-  .sumhero .big{font-size:38px;font-weight:800;line-height:1;color:var(--teal);letter-spacing:-1px}
-  .sumhero .big small{font-size:16px;font-weight:600;color:var(--muted)}
-  .sumhero .cap{font-size:12px;color:var(--muted);margin-top:4px}
-  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
-  .kpi{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:9px 11px}
-  .kpi span{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
-  .kpi b{font-size:19px;font-weight:800}
-  .kpi b i{font-style:normal;font-size:12px;color:var(--muted);font-weight:600}
-  .segs{margin-top:10px;display:flex;flex-direction:column;gap:6px}
-  .seg{display:flex;gap:10px;align-items:center;background:#0b3330;border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:13px;flex-wrap:wrap}
-  .seg .code{font-weight:800;color:var(--teal);min-width:86px}
-  .seg .when{color:var(--muted);font-size:12px}
-  .seg .money{margin-left:auto;font-weight:800}
-  .why{background:rgba(245,185,66,.1);border:1px solid #7a5f1d;border-radius:12px;padding:10px 12px;margin-top:10px}
-  .why b{color:var(--amber)}
-  .why ul{margin:6px 0 0;padding-left:18px}
-  .why li{margin:3px 0;font-size:13px}
+header {background:#081320;border-bottom:1px solid var(--line)}
+.top,main {max-width:1232px;margin:auto}
+.top {min-height:56px;display:flex;align-items:center;justify-content:space-between;padding:8px 26px;gap:12px}
+.brand {display:flex;align-items:center;gap:10px;font-size:24px;font-weight:760;letter-spacing:-1px}
+.brandMark {display:inline-flex;flex:none;width:34px;height:34px;border-radius:50%;background:var(--accent);
+    align-items:center;justify-content:center;color:#082239;font-weight:800;font-size:17px}
+.topActions {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+main {padding:16px 14px max(44px,env(safe-area-inset-bottom))}
+.hero {display:flex;align-items:center;min-height:110px;padding:20px 24px;
+    background:linear-gradient(90deg,#07172eeb,#071c3890 42%,transparent 78%),#0d2138 64% 52%/cover;
+    border:1px solid #35516b;border-radius:12px;margin-bottom:12px}
+.hero h1 {margin:0;color:white;font-size:clamp(28px,5vw,52px);letter-spacing:-.055em;line-height:1;font-weight:760}
+.hero p {margin:8px 0 0;color:#e3f2ff;font-size:clamp(15px,2vw,19px)}
 
-  .months{display:flex;flex-direction:column;gap:12px}
-  .month{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px}
-  .month h3{margin:0 0 8px;font-size:15px;display:flex;align-items:center;gap:8px}
-  .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
-  .wd{text-align:center;color:var(--muted);font-size:11px;padding-bottom:2px}
-  .cell{position:relative;border-radius:9px;padding:5px 2px;min-height:56px;border:2px solid transparent;text-align:center;cursor:pointer;overflow:hidden}
-  .cell .d{font-size:11px;color:#cfe9e6}
-  .cell .p{font-weight:800;font-size:12px;margin-top:2px}
-  .cell .u{font-size:9px;color:rgba(0,0,0,.55);font-weight:700}
-  .cell .delta{position:absolute;top:2px;right:3px;font-size:9px;font-weight:800}
-  .cell.down{color:#0c3d2f}.cell.up{color:#7a1c11}
-  .cell.best{border-color:var(--teal);box-shadow:0 0 0 3px rgba(47,214,182,.18)}
-  .cell.empty{background:#0a2826;color:#3d6b67;cursor:default}
-  .bars{display:flex;align-items:flex-end;gap:2px;height:56px;margin:10px 0 4px}
-  .bars .b{flex:1;background:linear-gradient(180deg,var(--teal),var(--teal2));border-radius:3px 3px 0 0;min-height:3px;position:relative}
-  .bars .b span{position:absolute;top:-16px;left:50%;transform:translateX(-50%);font-size:9px;color:var(--muted)}
-  .legend{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted);margin-top:8px;flex-wrap:wrap}
-  .grad{height:9px;width:120px;border-radius:999px;background:linear-gradient(90deg,#2fd6b6,#f5b942,#f4685b)}
+#form {background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.tripBlock {border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px;background:#0f2136}
+.tripHead {display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.tripHead h2 {margin:0;font-size:17px;letter-spacing:-.02em}
+.tripHead button {border:1px solid var(--line);background:var(--field);color:var(--muted);border-radius:8px;
+    min-height:34px;padding:3px 10px;font-size:14px}
+.places,.dateFields,.actions {display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.dateFields>* {min-width:0}
+.place {position:relative;min-width:0}
+label {display:block;font-size:14px;font-weight:600;color:var(--muted)}
+input:not([type=checkbox]),select,textarea {display:block;width:100%;min-width:0;height:46px;color:var(--ink);
+    background:var(--field);border:1px solid var(--line);border-radius:7px;margin-top:5px;padding:9px 10px;font-size:16px}
+input::placeholder {color:#aab7c6;opacity:1}
+.choices {position:absolute;z-index:20;left:0;right:0;max-height:240px;overflow:auto;background:#152b41;
+    border:1px solid #647082;box-shadow:0 12px 30px #0008}
+.option {display:block;width:100%;border:0;border-bottom:1px solid var(--line);color:var(--ink);
+    background:transparent;text-align:left;padding:10px 11px;font-size:15px}
+.option:hover,.option[aria-selected=true] {background:#264863}
+.option small {color:var(--muted);font-size:12px}
+#countryCityRow {display:block;margin:10px 0}
 
-  .conn .copt{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:9px 10px;border-radius:12px;border:1px solid var(--line);margin-bottom:8px;background:#0b3330}
-  .conn .cd{font-weight:700;font-size:14px}
-  .conn .cr{font-size:12px;color:var(--muted);flex:1;min-width:170px}
-  .conn .cp{font-weight:800;font-size:15px;color:var(--teal);white-space:nowrap}
-  .hub{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;background:rgba(47,214,182,.14);color:var(--teal);margin-right:6px}
-  .src{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;margin-bottom:7px;background:#0b3330;flex-wrap:wrap}
-  .src .n{font-weight:700;font-size:14px}
-  .src .d{font-size:12px;color:var(--muted);flex:1;min-width:180px}
-  .air{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 10px;border:1px solid var(--line);border-radius:12px;margin-bottom:7px;background:#0b3330}
-  .air a{color:var(--teal);font-weight:700;text-decoration:none;font-size:14px}
-  .air .d{font-size:12px;color:var(--muted);flex:1;min-width:150px}
-  .air .code{font-size:11px;padding:2px 8px;border-radius:999px;background:rgba(143,124,240,.18);color:#b3a6ff}
+/* Блок выбора периода — явный и видимый. */
+.period {margin-top:10px;padding:10px;border:1px dashed #3d5872;border-radius:9px;background:#0c1c2e}
+.periodLabel {display:block;font-size:14px;font-weight:700;color:var(--ink);margin-bottom:7px}
+.period .presets {display:flex;flex-wrap:wrap;gap:6px}
+.presets button {border:1px solid var(--line);background:var(--field);color:var(--ink);border-radius:8px;
+    min-height:36px;padding:4px 11px;font-size:14px}
+.presets button[aria-pressed=true] {background:var(--accent);color:#082239;border-color:var(--accent);font-weight:700}
+#dateNotice {color:var(--muted);font-size:14px}
+.actions {margin:14px 0 4px}
+.primary,.secondary {display:inline-flex;align-items:center;justify-content:center;text-align:center;border-radius:7px;
+    min-height:46px;padding:10px 15px;font-weight:680;line-height:1.25;text-decoration:none;border:1px solid transparent}
+.primary {background:var(--accent);color:#0b1521;border-color:var(--accent);width:100%}
+.secondary {background:#192f45;color:var(--ink);border-color:var(--line)}
+.err {color:#ff9a8f;font-size:14px;margin:8px 0 0}
+.status {color:var(--muted);font-size:14px;margin:6px 0 0}
 
-  .searchgrid{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:end}
-  .searchbox{position:relative;min-width:0}
-  .searchbox input{width:100%}
-  .sugg{position:absolute;z-index:20;left:0;right:0;top:calc(100% + 4px);background:#0b3330;border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.5);max-height:260px;overflow:auto;display:none}
-  .sugg.open{display:block}
-  .sugg button{display:block;width:100%;text-align:left;border:0;border-radius:0;padding:8px 10px;background:#0b3330;color:var(--ink);cursor:pointer;border-bottom:1px solid var(--line)}
-  .sugg button:hover{background:#12423d}
-  .sugg .n{font-weight:600}
-  .sugg .m{font-size:11px;color:var(--muted)}
-  .swap{border-radius:12px;padding:10px 12px;font-size:18px;line-height:1;cursor:pointer;background:#0b3330;border-color:var(--line);color:var(--teal)}
-  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-  .chips button{padding:6px 11px;border-radius:999px;font-size:13px;background:#0b3330;border-color:var(--line);color:#bfe6df}
-  .placeinfo{font-size:12px;color:var(--muted);margin-top:6px;min-height:16px}
-  .foot{color:var(--muted);font-size:12px;margin-top:14px;line-height:1.6}
-  .foot a{color:var(--teal)}
-  .err{color:var(--red);font-size:13px}
-  @media (max-width:520px){
-    .searchgrid{grid-template-columns:1fr}
-    .swap{justify-self:center}
-    .sumhero .big{font-size:32px}
-    .cell{min-height:50px}
-    .kpi b{font-size:17px}
-  }
+/* ── результат ─────────────────────────────────────────────── */
+.sectionHead {display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 8px}
+.sectionHead h2 {margin:0;font-size:20px;letter-spacing:-.03em}
+.sectionHead span {color:var(--muted);font-size:14px}
+.resBlock {margin-top:14px;padding:14px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+
+/* Новый блок вместо графика: календарь цен с цветовой шкалой. */
+#calendar {border:1px solid var(--line);border-radius:10px;padding:12px;background:#0f2136}
+#chartRoute {margin:0 0 8px;color:var(--muted);font-size:14px}
+.calLegend {display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:9px;font-size:13px;color:var(--muted)}
+.calLegend i {display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.lgCheap {background:var(--cheap)} .lgMid {background:var(--mid)} .lgHigh {background:var(--high)}
+.calLegend .lgFrame {width:13px;height:13px;border:2px solid var(--accent);background:transparent;border-radius:4px}
+.calGrid {display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:6px}
+.calDay {display:flex;flex-direction:column;align-items:center;gap:1px;min-height:78px;padding:6px 3px 5px;
+    border:1px solid var(--line);border-radius:9px;color:var(--ink);font-size:12px;background:var(--field)}
+.calDay .wd {font-size:11px;color:var(--muted);text-transform:lowercase}
+.calDay .dm {font-size:17px;font-weight:700;line-height:1.05}
+.calDay .mo {font-size:11px;color:var(--muted)}
+.calDay .pr {font-size:12px;font-weight:700;margin-top:3px;white-space:nowrap}
+.calDay.lv1 {background:rgba(53,176,106,.20);border-color:rgba(53,176,106,.45)}
+.calDay.lv2 {background:rgba(224,177,60,.18);border-color:rgba(224,177,60,.42)}
+.calDay.lv3 {background:rgba(224,96,75,.18);border-color:rgba(224,96,75,.42)}
+.calDay.best {outline:2px solid var(--accent);outline-offset:-1px}
+.calDay .tag {font-size:10px;color:var(--accent);font-weight:700}
+.calNote {margin:8px 0 0;color:var(--muted);font-size:13px}
+
+/* Сводка-статистика. */
+.insights {margin-top:12px;padding:14px;background:#102437;border:1px solid var(--line);
+    border-top:3px solid var(--accent);border-radius:10px}
+.insights h3 {margin:0 0 10px;font-size:16px;letter-spacing:-.02em}
+.summaryMetrics {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 10px}
+.summaryMetrics span {display:block;color:var(--muted);font-size:13px}
+.summaryMetrics strong {display:block;margin-top:3px;font-size:clamp(20px,3vw,30px);line-height:1.15;
+    font-variant-numeric:tabular-nums;letter-spacing:-.04em}
+#bestPrice {color:var(--accent)}
+.statGrid {display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:7px;margin-top:10px}
+.statGrid div {background:#0b1c2c;border:1px solid var(--line);border-radius:9px;padding:7px 8px;min-width:0}
+.statGrid span {display:block;color:var(--muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.statGrid b {display:block;margin-top:2px;font-size:14px}
+#bestDate {color:var(--muted);font-size:14px;margin:0 0 6px}
+#bestRoute {margin:0;font-weight:650}
+
+#fares {display:grid;gap:8px;margin-top:12px}
+.ticket {background:var(--field);border:1px solid var(--line);border-radius:9px;padding:12px;
+    display:flex;justify-content:space-between;gap:10px;align-items:center;text-align:left;width:100%;color:var(--ink)}
+.ticket h3 {margin:0;font-size:16px;letter-spacing:-.02em}
+.meta {margin:4px 0 0;font-size:13px;color:var(--muted);line-height:1.35}
+.price {color:var(--accent);font-size:19px;font-weight:750;white-space:nowrap}
+.empty {padding:10px 2px;color:var(--muted);font-size:14px}
+.rowbtns {display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.support {margin-top:22px;color:var(--muted);font-size:15px}
+.support summary {cursor:pointer;font-weight:600;padding:12px 0}
+.support textarea {height:auto}
+.support button {margin-top:10px}
+
+@media(min-width:850px){
+    #searchPanel {display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px;align-items:start}
+    .hero {grid-column:1/-1}
+    #form {grid-column:1}
+    #results {grid-column:2}
+}
+@media(max-width:600px){
+    main {padding:10px 10px max(36px,env(safe-area-inset-bottom))}
+    .top {padding:7px 12px;min-height:50px}.brand{font-size:21px}.brandMark{width:29px;height:29px;font-size:15px}
+    .hero {min-height:92px;padding:14px}.hero h1{font-size:30px}.hero p{font-size:15px}
+    #form {padding:12px}
+    .places,.dateFields {grid-template-columns:1fr}
+    .tripBlock {padding:10px}
+    .sectionHead h2 {font-size:18px}
+    .statGrid {grid-template-columns:repeat(2,minmax(0,1fr))}
+    .calGrid {grid-template-columns:repeat(auto-fill,minmax(68px,1fr))}
+    .calDay {min-height:72px}
+}
+@media(max-width:370px){
+    .calGrid {grid-template-columns:repeat(auto-fill,minmax(62px,1fr))}
+    .calDay .pr {font-size:11px}
+}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <div class="logo">С</div>
-    <div>
-      <h1>Стриж Авиабилеты</h1>
-      <div class="sub">Итог по маршруту: цены, даты, варианты</div>
-    </div>
-    <div class="mode" id="mode">режим: браузер</div>
-  </header>
-
-  <div class="panel">
-    <div class="label" style="font-weight:600;margin-bottom:8px">Поиск по месту</div>
-    <div class="searchgrid">
-      <div class="searchbox">
-        <label>Откуда (город, курорт, район)</label>
-        <input type="text" id="qOrigin" placeholder="например: Патонг или Астана" autocomplete="off">
-        <div class="sugg" id="sOrigin"></div>
-        <div class="placeinfo" id="iOrigin"></div>
-      </div>
-      <button class="swap" id="swap" title="Поменять местами">⇄</button>
-      <div class="searchbox">
-        <label>Куда (город, курорт, район)</label>
-        <input type="text" id="qDest" placeholder="например: Сочи" autocomplete="off">
-        <div class="sugg" id="sDest"></div>
-        <div class="placeinfo" id="iDest"></div>
-      </div>
-    </div>
-    <div class="chips" id="chips"></div>
+<header><div class="top">
+  <div class="brand"><span class="brandMark">С</span>Стриж</div>
+  <div class="topActions">
+    <button type="button" class="secondary" id="clearForm">Очистить форму</button>
   </div>
+</div></header>
 
-  <div class="panel">
-    <div class="row">
-      <div><label>Откуда</label><select id="origin"></select></div>
-      <div><label>Куда</label><select id="destination"></select></div>
-      <div><label>С</label><input type="date" id="from"></div>
-      <div><label>По</label><input type="date" id="to"></div>
-    </div>
-    <div class="row" style="margin-top:10px">
-      <div><label>Пересадки</label><select id="transfers">
-        <option value="0">Только прямой рейс</option>
-        <option value="1" selected>Любой вариант</option>
-      </select></div>
-      <div><label>Глубина пересадок</label><select id="maxTransfers">
-        <option value="1">до 1 пересадки</option>
-        <option value="2">до 2 пересадок</option>
-        <option value="3">до 3 пересадок</option>
-      </select></div>
-      <div><label>Макс. пересадка</label><select id="maxLayover">
-        <option value="1">1 день</option>
-        <option value="2">2 дня</option>
-        <option value="3" selected>3 дня</option>
-      </select></div>
-      <div><label>Туда-обратно</label><select id="roundTrip">
-        <option value="0">Только туда</option>
-        <option value="1">Туда и обратно</option>
-      </select></div>
-      <div style="flex:0 0 auto"><button class="primary" id="refresh">Обновить</button></div>
-    </div>
-    <div class="quick" id="quick"></div>
-    <div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-      <span class="badge" id="status">загрузка…</span>
-      <span class="badge" id="src"></span>
-      <span class="badge warn" id="stale" style="display:none">данные устарели</span>
-    </div>
-  </div>
+<main>
+<section id="searchPanel">
+  <div class="hero"><div><h1>Авиабилеты</h1><p>По России и за рубеж</p></div></div>
 
-  <div class="panel" id="summaryPanel">
-    <h2>Итог по маршруту <span class="badge" id="sumRoute"></span></h2>
-    <div class="sumhero">
-      <div>
-        <div class="big" id="sumMin">—</div>
-        <div class="cap">минимальная цена за период</div>
+  <form id="form" autocomplete="off">
+    <p id="entryStatus" role="status" hidden></p>
+
+    <div class="tripBlock" id="outBlock">
+      <div class="tripHead"><h2>Туда</h2></div>
+      <div class="places">
+        <div class="place"><label for="origin">Откуда</label>
+          <input id="origin" data-code="UUS" value="Южно-Сахалинск" maxlength="80" required
+                 role="combobox" aria-controls="originList" aria-expanded="false" aria-autocomplete="list" placeholder="Город или код">
+          <div id="originList" class="choices" role="listbox" hidden></div></div>
+        <div class="place"><label for="destination">Куда</label>
+          <input id="destination" data-code="" maxlength="80" required
+                 role="combobox" aria-controls="destinationList" aria-expanded="false" aria-autocomplete="list" placeholder="Город или страна">
+          <div id="destinationList" class="choices" role="listbox" hidden></div></div>
       </div>
-      <div style="flex:1;min-width:180px">
-        <div class="kpis" id="kpis"></div>
+      <label id="countryCityRow" hidden>Город назначения<select id="countryCity"></select></label>
+      <div class="dateFields">
+        <div><label for="exact">Туда · с</label><input type="date" id="exact"></div>
+        <div><label for="exactTo">Туда · по</label><input type="date" id="exactTo"></div>
+      </div>
+      <div class="period" id="periodOut">
+        <span class="periodLabel">Период поиска</span>
+        <div class="presets" id="presets_out"></div>
       </div>
     </div>
-    <div id="sumBest"></div>
-    <div id="sumWhy"></div>
-    <div id="sumRT"></div>
-    <div style="margin-top:10px;font-size:12px;color:var(--muted)" id="sumMeta"></div>
-  </div>
 
-  <div class="months" id="months"></div>
+    <div class="tripBlock" id="backBlock">
+      <div class="tripHead"><h2>Обратно</h2>
+        <button type="button" id="backToggle">Добавить обратный рейс</button></div>
+      <div id="backBody" hidden>
+        <div class="places">
+          <div class="place"><label for="backOrigin">Откуда</label>
+            <input id="backOrigin" maxlength="80" role="combobox" aria-controls="backOriginList" aria-expanded="false" placeholder="Город или код">
+            <div id="backOriginList" class="choices" role="listbox" hidden></div></div>
+          <div class="place"><label for="backDestination">Куда</label>
+            <input id="backDestination" maxlength="80" role="combobox" aria-controls="backDestinationList" aria-expanded="false" placeholder="Город или страна">
+            <div id="backDestinationList" class="choices" role="listbox" hidden></div></div>
+        </div>
+        <div class="dateFields">
+          <div><label for="returnDate">Обратно · с</label><input type="date" id="returnDate"></div>
+          <div><label for="returnTo">Обратно · по</label><input type="date" id="returnTo"></div>
+        </div>
+        <div class="period" id="periodBack">
+          <span class="periodLabel">Период поиска</span>
+          <div class="presets" id="presets_back"></div>
+        </div>
+      </div>
+    </div>
 
-  <div class="panel conn" id="conn" style="display:none">
-    <h2>С пересадками</h2>
-    <div class="csub" style="color:var(--muted);font-size:12px;margin-bottom:10px">Варианты через хабы: сумма цен сегментов, пересадка — в днях.</div>
-    <div id="connList"></div>
-  </div>
+    <label>Пересадки
+      <select id="legs">
+        <option value="any" selected>Все варианты</option>
+        <option value="direct">Только прямые рейсы</option>
+        <option value="changes">С пересадкой</option>
+      </select></label>
 
-  <div class="panel">
-    <h2>Площадки</h2>
-    <div id="srcList"></div>
-  </div>
+    <p id="dateNotice" role="status" hidden></p>
+    <div class="actions"><button class="primary" id="find">Найти билеты</button></div>
+    <p class="err" id="err" hidden></p>
+    <p class="status" id="status"></p>
+  </form>
 
-  <div class="panel">
-    <h2>Проверить у авиакомпании</h2>
-    <div id="airList"></div>
-  </div>
+  <div id="results"></div>
+</section>
 
-  <div class="panel">
-    <h2 id="dTitle">Выберите дату</h2>
-    <div class="kpis" id="dBody"></div>
-  </div>
-
-  <div class="foot">
-    Цены: UniTicket (через Авиакассу) — реальные предложения по датам, без ключа.
-    График в PNG: <a id="png" href="#">скачать</a>.
-    Данные обновляются сборщиком раз в час; «данные устарели» означает, что последний замер старше 6 часов.
-  </div>
-</div>
+<details class="support">
+  <summary>Обратная связь</summary>
+  <p>Вопросы и предложения — <a href="https://t.me/SakhalinTenderDesk2026Bot?start=feedback" target="_blank" rel="noopener">написать в чат поддержки</a>.</p>
+</details>
+</main>
 
 <script>
-const ROUTES = ${routes};
-const POPULAR = ${JSON.stringify(POPULAR_PLACES)};
-const COUNTRIES = ${JSON.stringify(COUNTRIES.map(c=>[c[1],c[2]]))};
-const STALE_HOURS = ${staleHours};
-const $ = (s) => document.querySelector(s);
-const fmt = (n) => (n==null ? '—' : new Intl.NumberFormat('ru-RU').format(n) + ' ₽');
-const dt = (iso) => { try { return new Date(iso).toLocaleString('ru-RU'); } catch (e) { return '—'; } };
-let DATA = { prices: [], combined: [], connections: null, summary: null, sources: [], sources_catalog: [] };
+var LOCAL = ${localList};
+var CC_NAMES = ${ccNames};
+var PERIODS = ${periodList};
+var STALE_HOURS = ${staleHours};
+var SEED = window.__SEED__ || null;
+var PRE = window.__PRE__ || null;
 
-function fillSelects() {
-  const o = $('#origin'), d = $('#destination');
-  const codes = [...new Set(ROUTES.flatMap(r => [r.o, r.d]))];
-  for (const c of codes) {
-    const label = ROUTES.find(r => r.o === c) || ROUTES.find(r => r.d === c);
-    const name = label ? (label.o === c ? label.from : label.to) : c;
-    o.insertAdjacentHTML('beforeend', '<option value="' + c + '">' + name + ' (' + c + ')</option>');
-    d.insertAdjacentHTML('beforeend', '<option value="' + c + '">' + name + ' (' + c + ')</option>');
+var MONTHS = ${JSON.stringify(MONTHS_SHORT)};
+var WD = ${JSON.stringify(WEEKDAYS)};
+
+function $(id) { return document.getElementById(id); }
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+function fmt(n) { return n == null ? '—' : new Intl.NumberFormat('ru-RU').format(n) + ' ₽'; }
+function fmtShort(n) { return n == null ? '—' : new Intl.NumberFormat('ru-RU').format(n); }
+function dParts(iso) {
+  var p = String(iso || '').split('-');
+  if (p.length < 3) return { wd: '', d: '', mo: '' };
+  var dt = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+  return { wd: WD[dt.getDay()], d: p[2], mo: MONTHS[Number(p[1]) - 1] };
+}
+function dLabel(iso) {
+  var p = dParts(iso);
+  return p.d ? Number(p.d) + ' ' + p.mo : (iso || '');
+}
+function isoPlus(days) {
+  return new Date(Date.now() + days * 864e5).toISOString().slice(0, 10);
+}
+
+/* ── состояние ───────────────────────────────────────────────────────── */
+var S = {
+  out:  { origin: { name: 'Южно-Сахалинск', code: 'UUS' }, dest: null, from: '', to: '' },
+  back: { origin: null, dest: null, from: '', to: '' },
+  legs: 'any',
+  backOn: false
+};
+
+/* ── справочник ──────────────────────────────────────────────────────── */
+function localMatch(q) {
+  var s = q.trim().toLowerCase();
+  if (!s) return LOCAL.filter(function (p) { return p.group === 'city'; }).slice(0, 40);
+  var out = [];
+  for (var i = 0; i < LOCAL.length; i++) {
+    var p = LOCAL[i];
+    if (p.name.toLowerCase().indexOf(s) >= 0) out.push(p);
   }
-  const cg = '<optgroup label="Страны">';
-  const seen = new Set(codes);
-  const copt = COUNTRIES.map(([nm, code]) => seen.has(code) ? '' :
-    '<option value="' + code + '">' + nm + ' (' + code + ')</option>').join('');
-  if (copt) {
-    o.insertAdjacentHTML('beforeend', cg + copt + '</optgroup>');
-    d.insertAdjacentHTML('beforeend', cg + copt + '</optgroup>');
+  return out.slice(0, 40);
+}
+function ccName(cc) { return CC_NAMES[cc] || ''; }
+
+/* ── подсказки ───────────────────────────────────────────────────────── */
+var FLD = {
+  origin:           { dir: 'out',  side: 'origin' },
+  destination:      { dir: 'out',  side: 'dest' },
+  backOrigin:       { dir: 'back', side: 'origin' },
+  backDestination:  { dir: 'back', side: 'dest' }
+};
+
+function closeSugg(id) {
+  var el = $(id + 'List');
+  if (el) { el.hidden = true; el.innerHTML = ''; }
+  var inp = $(id);
+  if (inp) inp.setAttribute('aria-expanded', 'false');
+}
+
+function renderSugg(id, items) {
+  var el = $(id + 'List');
+  var inp = $(id);
+  if (!el) return;
+  if (!items.length) { closeSugg(id); return; }
+  var html = '';
+  for (var i = 0; i < items.length; i++) {
+    var it = items[i];
+    var sub = it.sub || '';
+    if (!sub && it.cc) sub = ccName(it.cc);
+    if (sub === it.name) sub = it.group === 'country' ? 'страна' : '';
+    html += '<button type="button" class="option" role="option" data-i="' + i + '">' + esc(it.name) +
+      (sub ? ' <small>' + esc(sub) + '</small>' : '') + '</button>';
   }
-  o.value = 'UFO'; d.value = 'SVO';
-  const today = new Date();
-  const from = new Date(today.getTime() + 3 * 864e5);
-  const to = new Date(today.getTime() + 45 * 864e5);
-  $('#from').value = from.toISOString().slice(0, 10);
-  $('#to').value = to.toISOString().slice(0, 10);
-}
-
-// ── Поиск по местам ────────────────────────────────────────────────────────
-const PLACE_STATE = { origin: null, dest: null };
-
-function escHtml(s) {
-  return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-}
-
-function airportLabel(p) {
-  const a = p.airport || {};
-  return 'аэропорт ' + (a.iata || '—') + (a.distance_km != null ? ', ' + a.distance_km + ' км' : '');
-}
-
-function ensureOption(select, code, label) {
-  let opt = select.querySelector('option[value="' + code + '"]');
-  if (!opt) {
-    opt = document.createElement('option');
-    opt.value = code;
-    select.appendChild(opt);
-  }
-  opt.textContent = label;
-}
-
-function setPlace(which, p) {
-  if (!p) return;
-  const code = (p.airport && p.airport.iata) || '';
-  if (!code) return;
-  const select = which === 'origin' ? $('#origin') : $('#destination');
-  const label = p.name + (p.country ? ' (' + p.country + ')' : '') + ' — ' + code;
-  ensureOption(select, code, label);
-  select.value = code;
-  PLACE_STATE[which] = { name: p.name, country: p.country, code, dist: p.airport && p.airport.distance_km };
-  const info = which === 'origin' ? $('#iOrigin') : $('#iDest');
-  info.textContent = p.name + (p.country ? ' (' + p.country + ')' : '') + ' → ' + airportLabel(p);
-  const inp = which === 'origin' ? $('#qOrigin') : $('#qDest');
-  inp.value = p.name;
-  closeSuggestions(which);
-  load();
-}
-
-function closeSuggestions(which) {
-  const el = which === 'origin' ? $('#sOrigin') : $('#sDest');
-  el.classList.remove('open'); el.innerHTML = '';
-}
-
-function renderSuggestions(which, items) {
-  const el = which === 'origin' ? $('#sOrigin') : $('#sDest');
-  if (!items.length) { el.classList.remove('open'); el.innerHTML = ''; return; }
-  el.innerHTML = items.map((p, i) =>
-    '<button data-i="' + i + '"><div class="n">' + escHtml(p.name) + '</div>' +
-    '<div class="m">' + escHtml(p.country || '') + ' · ' + escHtml(airportLabel(p)) +
-    ' · ' + escHtml(p.type === 'district' ? 'район' : p.type === 'airport' ? 'аэропорт' : 'город') + '</div></button>'
-  ).join('');
-  el.classList.add('open');
-  el.onclick = (e) => {
-    const b = e.target.closest('button[data-i]'); if (!b) return;
-    setPlace(which, items[+b.dataset.i]);
+  el.innerHTML = html;
+  el.hidden = false;
+  inp.setAttribute('aria-expanded', 'true');
+  el.onclick = function (e) {
+    var b = e.target.closest('button[data-i]');
+    if (!b) return;
+    pick(id, items[Number(b.dataset.i)]);
   };
 }
 
-function makeSearch(which) {
-  const inp = which === 'origin' ? $('#qOrigin') : $('#qDest');
-  let timer = null, seq = 0;
-  const doSearch = () => {
-    const q = inp.value.trim();
-    if (q.length < 2) { closeSuggestions(which); return; }
-    const my = ++seq;
+function pick(id, it) {
+  var f = FLD[id];
+  S[f.dir][f.side] = { name: it.name, code: it.code || '', cc: it.cc || '', group: it.group || '' };
+  $(id).value = it.name;
+  $(id).dataset.code = it.code || '';
+  closeSugg(id);
+  if (f.side === 'dest') renderCountryCities(f.dir);
+}
+
+function suggest(id) {
+  var inp = $(id);
+  var q = inp.value.trim();
+  var items = localMatch(q).map(function (p) {
+    return { name: p.name, code: p.code, cc: p.cc, group: p.group };
+  });
+  if (q.length >= 2) {
     fetch('/api/places?q=' + encodeURIComponent(q) + '&lang=ru', { cache: 'no-store' })
-      .then((r) => r.json())
-      .then((d) => { if (my === seq) renderSuggestions(which, (d.results || []).slice(0, 8)); })
-      .catch(() => {});
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        var res = d.results || [];
+        for (var i = 0; i < res.length && i < 8; i++) {
+          var p = res[i];
+          var code = p.airport && p.airport.iata;
+          if (!code) continue;
+          var sub = p.country || '';
+          if (p.airport.distance_km != null) sub += (sub ? ' · ' : '') + p.airport.distance_km + ' км';
+          if (!items.some(function (x) { return x.code === code; })) {
+            items.push({ name: p.name, code: code, sub: sub, group: 'place' });
+          }
+        }
+        renderSugg(id, items);
+      })
+      .catch(function () { renderSugg(id, items); });
+    return;
+  }
+  renderSugg(id, items);
+}
+
+/* Страна назначения — список городов страны (как в старом меню). */
+function renderCountryCities(dir) {
+  var row = $('countryCityRow');
+  var sel = $('countryCity');
+  var d = S[dir].dest;
+  if (!d || d.group !== 'country') { row.hidden = true; sel.innerHTML = ''; return; }
+  var cities = LOCAL.filter(function (p) { return p.group === 'city' && p.cc === d.cc && p.code; }).slice(0, 80);
+  if (!cities.length) { row.hidden = true; sel.innerHTML = ''; return; }
+  var html = '';
+  for (var i = 0; i < cities.length; i++) {
+    html += '<option value="' + esc(cities[i].code) + '">' + esc(cities[i].name) + '</option>';
+  }
+  sel.innerHTML = html;
+  sel.onchange = function () {
+    var c = cities.filter(function (p) { return p.code === sel.value; })[0];
+    if (c) { S[dir].dest = { name: c.name, code: c.code, cc: c.cc, group: 'city' }; }
   };
-  inp.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(doSearch, 300); });
-  inp.addEventListener('focus', () => { if (inp.value.trim().length >= 2) doSearch(); });
-  inp.addEventListener('keydown', (e) => {
+  row.hidden = false;
+}
+
+/* ── пресеты периода ────────────────────────────────────────────────── */
+function presetRange(kind, base) {
+  var today = new Date(base.getTime());
+  var day = 864e5;
+  if (kind === 'week') return [isoPlus(1), isoPlus(7)];
+  if (kind === '2w') return [isoPlus(1), isoPlus(14)];
+  if (kind === 'month') return [isoPlus(1), isoPlus(30)];
+  if (kind === '3m') return [isoPlus(1), isoPlus(90)];
+  return [isoPlus(1), isoPlus(14)];
+}
+function renderPresets(dir) {
+  var el = $('presets_' + dir);
+  if (!el) return;
+  var html = '';
+  for (var i = 0; i < PERIODS.length; i++) {
+    html += '<button type="button" data-k="' + PERIODS[i][0] + '" aria-pressed="false">' + esc(PERIODS[i][1]) + '</button>';
+  }
+  el.innerHTML = html;
+  el.onclick = function (e) {
+    var b = e.target.closest('button[data-k]');
+    if (!b) return;
+    var r = presetRange(b.dataset.k, new Date());
+    if (dir === 'out') { $('exact').value = r[0]; $('exactTo').value = r[1]; }
+    else { $('returnDate').value = r[0]; $('returnTo').value = r[1]; }
+    var all = el.querySelectorAll('button');
+    for (var i = 0; i < all.length; i++) all[i].setAttribute('aria-pressed', String(all[i] === b));
+  };
+}
+
+/* ── поиск ───────────────────────────────────────────────────────────── */
+function resolve(id) {
+  var inp = $(id);
+  var val = inp.value.trim();
+  var f = FLD[id];
+  var cur = S[f.dir][f.side];
+  if (cur && cur.name === val && cur.code) return cur;
+  if (!val) return Promise.resolve(null);
+  return fetch('/api/place?q=' + encodeURIComponent(val) + '&lang=ru', { cache: 'no-store' })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      if (d.result && d.result.airport && d.result.airport.iata) {
+        return { name: d.result.name, code: d.result.airport.iata, group: 'place' };
+      }
+      return null;
+    })
+    .catch(function () { return null; })
+    .then(function (r) {
+      if (r) return r;
+      var loc = LOCAL.filter(function (p) { return p.name.toLowerCase() === val.toLowerCase(); })[0];
+      return loc ? { name: loc.name, code: loc.code, cc: loc.cc, group: loc.group } : null;
+    });
+}
+
+function queryFor(dir) {
+  var d = S[dir];
+  return 'origin=' + encodeURIComponent(d.origin.code) +
+    '&destination=' + encodeURIComponent(d.dest.code) +
+    '&from=' + d.from + '&to=' + d.to +
+    '&legs=' + encodeURIComponent(S.legs) +
+    '&transfers=' + (S.legs === 'direct' ? '0' : '1') +
+    '&max_transfers=1&max_layover=3&round_trip=0';
+}
+
+function showErr(msg) {
+  var e = $('err');
+  e.hidden = false;
+  e.textContent = msg;
+}
+
+function search(e) {
+  if (e) e.preventDefault();
+  $('err').hidden = true;
+  $('err').textContent = '';
+  var o = S.out.origin, d = S.out.dest;
+  var bo = S.back.origin, bd = S.back.dest;
+  var needResolve = false;
+  if (!o || o.name !== $('origin').value.trim()) needResolve = true;
+  if (!d || d.name !== $('destination').value.trim()) needResolve = true;
+  if (S.backOn) {
+    if (!bo || bo.name !== $('backOrigin').value.trim()) needResolve = true;
+    if (!bd || bd.name !== $('backDestination').value.trim()) needResolve = true;
+  }
+  var self = null;
+  function run() {
+    if (!o || !d) { showErr('Выберите города из подсказок.'); return; }
+    if (!o.code || !d.code) { showErr('Не удалось определить аэропорт — выберите город из списка подсказок.'); return; }
+    if (o.code === d.code) { showErr('Откуда и Куда совпадают.'); return; }
+    S.out.origin = o; S.out.dest = d;
+    S.out.from = $('exact').value;
+    S.out.to = $('exactTo').value;
+    if (!S.out.from || !S.out.to) { showErr('Укажите период поиска: даты «С» и «По».'); return; }
+    if (S.out.to < S.out.from) { showErr('Дата «По» раньше даты «С».'); return; }
+
+    var back = null;
+    if (S.backOn) {
+      if (!bo || !bd) { showErr('Выберите города обратного рейса.'); return; }
+      if (!bo.code || !bd.code) { showErr('Не удалось определить аэропорт обратного рейса.'); return; }
+      if (bo.code === bd.code) { showErr('В обратном рейсе Откуда и Куда совпадают.'); return; }
+      S.back.origin = bo; S.back.dest = bd;
+      S.back.from = $('returnDate').value;
+      S.back.to = $('returnTo').value;
+      if (!S.back.from || !S.back.to) { showErr('Укажите период обратного рейса: даты «С» и «По».'); return; }
+      if (S.back.to < S.back.from) { showErr('Дата «По» раньше даты «С».'); return; }
+      back = { dir: 'back', title: 'Обратно' };
+    }
+    fetchAll(back);
+  }
+  if (!needResolve) { run(); return; }
+  var jobs = [resolve('origin'), resolve('destination')];
+  if (S.backOn) jobs.push(resolve('backOrigin'), resolve('backDestination'));
+  Promise.all(jobs).then(function (res) {
+    o = res[0] || o; d = res[1] || d;
+    if (S.backOn) { bo = res[2] || bo; bd = res[3] || bd; }
+    run();
+  });
+}
+
+function fetchAll(back) {
+
+  $('find').disabled = true;
+  $('status').textContent = 'Ищу…';
+  var tasks = [{ dir: 'out', title: 'Туда' }];
+  if (back) tasks.push(back);
+
+
+  Promise.all(tasks.map(function (t) {
+    if (SEED && SEED[t.dir]) return Promise.resolve({ dir: t.dir, title: t.title, data: SEED[t.dir] });
+    return fetch('/api/prices?' + queryFor(t.dir), { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { return { dir: t.dir, title: t.title, data: d }; });
+  })).then(function (res) {
+    renderResults(res);
+    $('status').textContent = '';
+  }).catch(function () {
+    $('status').textContent = '';
+    showErr('Не получилось загрузить цены. Попробуйте ещё раз.');
+  }).then(function () {
+    $('find').disabled = false;
+  });
+}
+
+/* ── результат ───────────────────────────────────────────────────────── */
+function priceRows(data) {
+  var list = (data.combined && data.combined.length) ? data.combined.slice() : (data.prices || []).slice();
+  list.sort(function (a, b) { return (a.price || 1e9) - (b.price || 1e9); });
+  return list;
+}
+
+function level(price, min, max) {
+  if (max <= min) return 1;
+  var r = (price - min) / (max - min);
+  if (r <= 0.34) return 1;
+  if (r <= 0.67) return 2;
+  return 3;
+}
+
+/* Календарь цен: цветовая шкала + рамка на самой дешёвой дате + легенда. */
+function calendarBlock(dir, rowsIn, s) {
+  var rows = rowsIn.slice().sort(function (a, b) { return String(a.date) < String(b.date) ? -1 : 1; });
+  if (!rows.length) {
+    return '<section id="calendar" data-axis="depart"><div class="sectionHead"><h2 id="miniChartTitle">Календарь цен</h2></div>' +
+      '<p class="calNote">На выбранные даты цен нет.</p></section>';
+  }
+  var min = Math.min.apply(null, rows.map(function (r) { return r.price; }));
+  var max = Math.max.apply(null, rows.map(function (r) { return r.price; }));
+  var bestDate = s.min_price_date || (rows[0] && rows[0].date);
+  var cells = '';
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i];
+    var p = dParts(r.date);
+    var best = r.date === bestDate || r.price === min;
+    cells += '<div class="calDay lv' + level(r.price, min, max) + (best ? ' best' : '') + '">' +
+      '<span class="wd">' + esc(p.wd) + '</span>' +
+      '<span class="dm">' + esc(p.d) + '</span>' +
+      '<span class="mo">' + esc(p.mo) + '</span>' +
+      '<span class="pr">' + fmtShort(r.price) + ' ₽</span>' +
+      (best ? '<span class="tag">мин</span>' : '') +
+      '</div>';
+  }
+  var legend = '<div class="calLegend">' +
+    '<span><i class="lgCheap"></i>дешевле</span>' +
+    '<span><i class="lgMid"></i>средне</span>' +
+    '<span><i class="lgHigh"></i>дороже</span>' +
+    '<span><i class="lgFrame"></i>минимальная цена</span>' +
+    '</div>';
+  var d = S[dir];
+  return '<section id="calendar" data-axis="depart">' +
+    '<div class="sectionHead"><h2 id="miniChartTitle">Календарь цен</h2></div>' +
+    '<p id="chartRoute">' + esc(d.origin.name) + ' → ' + esc(d.dest.name) + ' · ' + esc(dLabel(d.from)) + ' — ' + esc(dLabel(d.to)) + '</p>' +
+    legend +
+    '<div class="calGrid" id="calendarStrip">' + cells + '</div>' +
+    '<p class="calNote" id="chartNote">Цена показана на дату вылета. Всего дат: ' + rows.length + '.</p>' +
+    '</section>';
+}
+
+/* Сводка-статистика. */
+function statsBlock(dir, s, rows) {
+  var min = s.min_price != null ? s.min_price : (rows.length ? rows[0].price : null);
+  var med = s.median_price;
+  var bestDate = s.min_price_date || (rows.length ? rows[0].date : null);
+  var cells = [
+    ['Лучшая дата', bestDate ? dLabel(bestDate) : '—'],
+    ['Дат найдено', String(s.dates_found != null ? s.dates_found : rows.length)],
+    ['Прямые рейсы', String(s.direct_dates != null ? s.direct_dates : '—')],
+    ['Связки', String(s.connection_dates != null ? s.connection_dates : '—')]
+  ];
+  var html = '<aside class="insights"><h3>Сводка по маршруту</h3>' +
+    '<div class="summaryMetrics">' +
+      '<div><span>Минимальная цена</span><strong id="bestPrice">' + esc(fmt(min)) + '</strong></div>' +
+      '<div><span>Медианная цена</span><strong>' + esc(fmt(med)) + '</strong></div>' +
+    '</div>' +
+    '<p id="bestDate">Лучшая дата: ' + esc(bestDate ? dLabel(bestDate) : '—') + '</p>' +
+    '<p id="bestRoute">' + esc(S[dir].origin.name) + ' → ' + esc(S[dir].dest.name) + '</p>' +
+    '<div class="statGrid" id="queryStats">';
+  for (var i = 0; i < cells.length; i++) {
+    html += '<div><span>' + esc(cells[i][0]) + '</span><b>' + esc(cells[i][1]) + '</b></div>';
+  }
+  html += '</div></aside>';
+  return html;
+}
+
+function renderResults(tasks) {
+  var box = $('results');
+  var html = '';
+  for (var t = 0; t < tasks.length; t++) {
+    var task = tasks[t];
+    var data = task.data || {};
+    var rows = priceRows(data);
+    var s = data.summary || {};
+    var dir = task.dir;
+    html += '<section class="resBlock" id="flightList' + (dir === 'out' ? '' : 'Back') + '">';
+    html += '<div class="sectionHead"><h2 id="resultsTitle">' + esc(task.title) + '</h2>' +
+      '<span id="count">' + (rows.length ? rows.length + ' дат' : '') + '</span></div>';
+    if (!rows.length) {
+      html += '<div class="empty">На эти даты цен нет. Попробуйте другой период.</div>';
+      html += '</section>';
+      continue;
+    }
+    html += calendarBlock(dir, rows, s);
+    html += statsBlock(dir, s, rows);
+    html += '<div id="fares">';
+    var top = rows.slice(0, 8);
+    for (var i = 0; i < top.length; i++) {
+      var p = top[i];
+      var meta = p.transfers ? ('с пересадкой' + (p.hub_name ? ' · ' + p.hub_name : '')) : 'прямой рейс';
+      html += '<div class="ticket"><div><h3>' + esc(dLabel(p.date)) + '</h3><p class="meta">' + esc(meta) + '</p></div>' +
+        '<div class="price">' + esc(fmt(p.price)) + '</div></div>';
+    }
+    html += '</div>';
+    html += '<div class="rowbtns"><button type="button" class="secondary" data-all="' + dir + '">Все даты</button>' +
+      '<button type="button" class="secondary" data-sub="' + dir + '">Подписаться</button></div>';
+    html += '<p class="status" id="note_' + dir + '"></p>';
+    html += '<div id="all_' + dir + '" hidden></div>';
+    html += '</section>';
+  }
+  box.innerHTML = html;
+
+  box.onclick = function (ev) {
+    var more = ev.target.closest('[data-all]');
+    if (more) {
+      var dir = more.dataset.all;
+      var el = $('all_' + dir);
+      var task = tasks.filter(function (x) { return x.dir === dir; })[0];
+      if (!task) return;
+      if (!el.hidden) { el.hidden = true; more.textContent = 'Все даты'; return; }
+      var rows = priceRows(task.data);
+      var h = '';
+      for (var i = 0; i < rows.length; i++) {
+        h += '<div class="ticket"><div><h3>' + esc(dLabel(rows[i].date)) + '</h3><p class="meta">' +
+          (rows[i].transfers ? 'с пересадкой' : 'прямой рейс') + '</p></div>' +
+          '<div class="price">' + esc(fmt(rows[i].price)) + '</div></div>';
+      }
+      el.innerHTML = h;
+      el.hidden = false;
+      more.textContent = 'Свернуть даты';
+      return;
+    }
+    var sub = ev.target.closest('[data-sub]');
+    if (sub) subscribe(sub.dataset.sub);
+  };
+}
+
+/* ── подписка ────────────────────────────────────────────────────────── */
+function subscribe(dir) {
+  var note = $('note_' + dir);
+  var tg = window.Telegram && window.Telegram.WebApp;
+  if (!tg || !tg.initData) { note.textContent = 'Подписка доступна в Telegram.'; return; }
+  note.textContent = 'Сохраняю…';
+  var d = S[dir];
+  fetch('/api/watch', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      initData: tg.initData,
+      origin: d.origin.code,
+      destination: d.dest.code,
+      origin_name: d.origin.name,
+      destination_name: d.dest.name,
+      from: d.from,
+      to: d.to,
+      mode: 'both',
+      max_transfers: 1
+    })
+  }).then(function (r) { return r.json().catch(function () { return {}; }); })
+    .then(function (res) {
+      note.textContent = res.ok ? 'Подписка сохранена — пришлю изменения цен.' : 'Не удалось сохранить подписку.';
+    })
+    .catch(function () { note.textContent = 'Не удалось сохранить подписку.'; });
+}
+
+/* ── события ─────────────────────────────────────────────────────────── */
+renderPresets('out');
+renderPresets('back');
+$('exact').value = isoPlus(1);
+$('exactTo').value = isoPlus(14);
+$('returnDate').value = isoPlus(1);
+$('returnTo').value = isoPlus(14);
+
+Object.keys(FLD).forEach(function (id) {
+  var inp = $(id);
+  var t = null;
+  inp.addEventListener('input', function () {
+    clearTimeout(t);
+    t = setTimeout(function () { suggest(id); }, 220);
+  });
+  inp.addEventListener('focus', function () { if (inp.value.trim()) suggest(id); });
+  inp.addEventListener('keydown', function (e) {
     if (e.key === 'Enter') {
       e.preventDefault();
-      const first = which === 'origin' ? $('#sOrigin').querySelector('button') : $('#sDest').querySelector('button');
+      var first = $(id + 'List').querySelector('button');
       if (first) first.click();
     }
   });
-  document.addEventListener('click', (e) => {
-    if (!e.target.closest('.searchbox')) closeSuggestions(which);
-  });
-}
-
-function renderChips() {
-  $('#chips').innerHTML = POPULAR.map((p) => '<button data-p="' + escHtml(p) + '">' + escHtml(p) + '</button>').join('');
-  $('#chips').onclick = (e) => {
-    const b = e.target.closest('button[data-p]'); if (!b) return;
-    const q = b.dataset.p;
-    const inp = $('#qOrigin');
-    inp.value = q;
-    fetch('/api/place?q=' + encodeURIComponent(q) + '&lang=ru', { cache: 'no-store' })
-      .then((r) => r.json())
-      .then((d) => { if (d.result) setPlace('origin', d.result); })
-      .catch(() => {});
-  };
-}
-
-function swapDirection() {
-  const o = $('#origin'), d = $('#destination');
-  const ov = o.value, dv = d.value;
-  const oText = $('#qOrigin').value, dText = $('#qDest').value;
-  o.value = dv; d.value = ov;
-  $('#qOrigin').value = dText; $('#qDest').value = oText;
-  const os = PLACE_STATE.origin, ds = PLACE_STATE.dest;
-  PLACE_STATE.origin = ds; PLACE_STATE.dest = os;
-  $('#iOrigin').textContent = ds ? ds.name + ' → аэропорт ' + ds.code : '';
-  $('#iDest').textContent = os ? os.name + ' → аэропорт ' + os.code : '';
-  load();
-}
-
-const QUICK = ['UFO', 'SVO', 'KHV', 'IKT', 'VVO', 'AER', 'KGD', 'ALA', 'TAS', 'TBS', 'IST', 'AYT', 'DXB', 'HKT', 'BKK', 'DPS'];
-
-function quickRoutes() {
-  const list = QUICK.map((c) => ROUTES.find((r) => r.o === c && r.d === 'SVO') || ROUTES.find((r) => r.d === c && r.o === 'SVO')).filter(Boolean);
-  $('#quick').innerHTML = list.map((r, i) =>
-    '<button data-i="' + i + '">' + escHtml(r.from) + ' → ' + escHtml(r.to) + '</button>').join('');
-  $('#quick').onclick = (e) => {
-    const b = e.target.closest('button[data-i]'); if (!b) return;
-    const r = list[+b.dataset.i];
-    $('#origin').value = r.o; $('#destination').value = r.d; load();
-  };
-}
-
-function monthTitle(ym) {
-  const [y, m] = ym.split('-').map(Number);
-  const names = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
-  return names[m - 1] + ' ' + y;
-}
-
-function colorFor(p, min, max) {
-  if (p == null) return '';
-  if (max === min) return 'background:#2fd6b6;color:#04201d';
-  const t = (p - min) / (max - min);
-  let r, g, b;
-  if (t < .5) { const k = t / .5; r = 47 + (245 - 47) * k; g = 214 + (185 - 214) * k; b = 182 + (66 - 182) * k; }
-  else { const k = (t - .5) / .5; r = 245 + (244 - 245) * k; g = 185 + (104 - 185) * k; b = 66 + (91 - 66) * k; }
-  return 'background:rgb(' + Math.round(r) + ',' + Math.round(g) + ',' + Math.round(b) + ');color:#04201d';
-}
-
-// ── Загрузка ──────────────────────────────────────────────────────────────
-async function load() {
-  const origin = $('#origin').value, destination = $('#destination').value;
-  const from = $('#from').value, to = $('#to').value;
-  if (!origin || !destination || !from || !to) return;
-  $('#status').textContent = 'загрузка…';
-  $('#stale').style.display = 'none';
-  const transfers = $('#transfers').value;
-  const maxTransfers = $('#maxTransfers').value;
-  const maxLayover = $('#maxLayover').value;
-  const roundTrip = $('#roundTrip').value;
-  const qs = 'origin=' + encodeURIComponent(origin) + '&destination=' + encodeURIComponent(destination) +
-    '&from=' + from + '&to=' + to + '&transfers=' + transfers +
-    '&max_transfers=' + maxTransfers + '&max_layover=' + maxLayover + '&round_trip=' + roundTrip;
-  $('#png').href = '/chart.png?origin=' + origin + '&destination=' + destination + '&from=' + from + '&to=' + to + '&mode=both&transfers=' + transfers;
-  try {
-    const resp = await fetch('/api/prices?' + qs, { cache: 'no-store' });
-    const data = await resp.json();
-    DATA = data;
-    $('#src').textContent = 'источник: ' + (data.source || '—');
-    const connN = (data.connections && data.connections.options) ? data.connections.options.length : 0;
-    $('#status').textContent = 'цен: ' + (data.prices ? data.prices.length : 0) +
-      (connN ? ' · связок: ' + connN : '') +
-      ' · обновлено: ' + (data.generated_at ? dt(data.generated_at) : '—');
-    $('#stale').style.display = data.stale ? 'inline-block' : 'none';
-    renderSummary(data.summary || null);
-    renderConnections(data.connections);
-    renderSources(data);
-    loadAirlines(origin, destination);
-    render();
-  } catch (e) {
-    $('#status').textContent = 'ошибка загрузки';
-    $('#status').className = 'badge err';
-  }
-}
-
-// ── Итоговый блок ─────────────────────────────────────────────────────────
-function renderSummary(s) {
-  const box = $('#summaryPanel');
-  if (!s) { $('#sumMin').textContent = '—'; $('#kpis').innerHTML = ''; return; }
-  $('#sumRoute').textContent = s.origin + ' → ' + s.destination + ' · ' + s.from + ' — ' + s.to;
-  $('#sumMin').innerHTML = s.min_price != null ? fmt(s.min_price) + ' <small>' + (s.min_price_date || '') + '</small>' : 'нет данных';
-
-  const kpis = [
-    ['Медиана', s.median_price != null ? fmt(s.median_price) : '—'],
-    ['Лучшая дата вылета', s.best_departure_date || '—'],
-    ['Лучшая дата возврата', s.best_return_date || '—'],
-    ['Дат найдено', s.dates_found],
-    ['Прямых / связок', s.direct_dates + ' / ' + s.connection_dates],
-    ['Хабы', (s.hubs_used && s.hubs_used.length) ? s.hubs_used.join(', ') : '—'],
-  ];
-  $('#kpis').innerHTML = kpis.map(([k, v]) => '<div class="kpi"><span>' + k + '</span><b>' + escHtml(String(v)) + '</b></div>').join('');
-
-  // Разбивка лучшего варианта по сегментам.
-  const best = s.best;
-  let bestHtml = '';
-  if (best) {
-    bestHtml = '<div style="font-weight:700;font-size:14px;margin-top:12px">Лучший вариант: ' +
-      fmt(best.price) + ' · ' + best.date + ' → ' + (best.arrival_date || best.date) +
-      (best.transfers ? ' · пересадок: ' + best.transfers + (best.layover_days ? ' (' + best.layover_days + ' дн.)' : '') + (best.hub ? ' · ' + escHtml(best.hub) : '') : ' · прямой рейс') +
-      '</div><div class="segs">';
-    for (const seg of (best.segments || [])) {
-      bestHtml += '<div class="seg"><span class="code">' + escHtml(seg.origin) + ' → ' + escHtml(seg.destination) + '</span>' +
-        '<span class="when">' + escHtml(seg.date) + '</span>' +
-        '<span class="money">' + fmt(seg.price) + '</span></div>';
-    }
-    bestHtml += '</div>';
-  }
-  $('#sumBest').innerHTML = bestHtml;
-
-  // Почему так мало вариантов.
-  const reasons = s.reasons || [];
-  $('#sumWhy').innerHTML = reasons.length
-    ? '<div class="why"><b>Почему так мало вариантов</b><ul>' +
-      reasons.map((r) => '<li>' + escHtml(r.text) + '</li>').join('') + '</ul></div>'
-    : '';
-
-  // Туда-обратно.
-  const rt = s.round_trip;
-  $('#sumRT').innerHTML = rt
-    ? '<div style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px">' +
-      '<div style="font-weight:700;font-size:14px">Туда-обратно: ' + fmt(rt.total) + '</div>' +
-      '<div class="kpis" style="margin-top:8px">' +
-      '<div class="kpi"><span>Туда</span><b>' + escHtml(rt.outbound_date || '—') + ' <i>' + fmt(rt.outbound_price) + '</i></b></div>' +
-      '<div class="kpi"><span>Обратно</span><b>' + escHtml(rt.return_date || '—') + ' <i>' + fmt(rt.return_price) + '</i></b></div>' +
-      '</div></div>'
-    : '';
-
-  $('#sumMeta').innerHTML = 'Обновлено: ' + (s.updated_at ? dt(s.updated_at) : '—') +
-    (s.age_hours != null ? ' (' + s.age_hours + ' ч назад)' : '') +
-    (s.stale ? ' · <span style="color:var(--amber)">данные устарели</span>' : ' · данные свежие') +
-    ' · вариантов: ' + s.total_options;
-}
-
-function renderConnections(conn) {
-  const box = $('#conn'), list = $('#connList');
-  const opts = (conn && conn.options) || [];
-  if (!opts.length) { box.style.display = 'none'; list.innerHTML = ''; return; }
-  box.style.display = 'block';
-  list.innerHTML = opts.map((o) => {
-    const seg = (o.segments || []).map((s) => s.origin + '→' + s.destination + ' ' + s.date + ' — ' + fmt(s.price)).join('<br>');
-    return '<div class="copt"><div class="cd">' + o.date + ' → ' + (o.arrival_date || o.date) + '</div>' +
-      '<div class="cr"><span class="hub">' + escHtml(o.hub || '') + '</span>' + escHtml(o.hub_name || '') +
-      (o.layover_days ? ' · пересадка ' + o.layover_days + ' дн.' : '') + '<br>' + seg + '</div>' +
-      '<div class="cp">' + fmt(o.price) + '</div></div>';
-  }).join('');
-}
-
-function renderSources(data) {
-  const box = $('#srcList');
-  const active = data.sources || [];
-  const catalog = data.sources_catalog || [];
-  const rows = [];
-  for (const a of active) {
-    const cls = a.status === 'ok' ? 'ok' : (a.status === 'disabled' ? 'off' : 'bad');
-    const label = a.status === 'ok' ? 'отвечает' : (a.status === 'empty' ? 'пусто' : (a.status === 'disabled' ? 'отключён' : a.status));
-    rows.push('<div class="src"><span class="n">' + escHtml(a.label || a.id) + '</span>' +
-      '<span class="d">' + escHtml(a.detail || '') + '</span>' +
-      '<span class="badge ' + cls + '">' + label + '</span>' +
-      (a.offers ? '<span class="badge">' + a.offers + ' предл.</span>' : '') + '</div>');
-  }
-  for (const c of catalog) {
-    if (active.some(a => a.id === c.id)) continue;
-    const cls = c.enabled ? 'ok' : 'off';
-    const label = c.enabled ? 'включён' : 'отключён';
-    rows.push('<div class="src"><span class="n">' + escHtml(c.label) + '</span>' +
-      '<span class="d">' + escHtml(c.note) + '</span>' +
-      '<span class="badge ' + cls + '">' + label + ' · ' + escHtml(c.status) + '</span></div>');
-  }
-  box.innerHTML = rows.join('');
-}
-
-async function loadAirlines(origin, destination) {
-  const box = $('#airList');
-  try {
-    const r = await fetch('/api/airlines?origin=' + origin + '&destination=' + destination, { cache: 'no-store' });
-    const d = await r.json();
-    if (!d.airlines || !d.airlines.length) { box.innerHTML = '<div style="color:var(--muted);font-size:13px">Перевозчики по этому направлению не найдены.</div>'; return; }
-    box.innerHTML = '<div style="color:var(--muted);font-size:12px;margin-bottom:8px">' + escHtml(d.route_name) + ' · ' + escHtml(d.note) + '</div>' +
-      d.airlines.map((a) => '<div class="air"><span class="code">' + escHtml(a.code) + '</span>' +
-        '<a href="' + escHtml(a.url) + '" target="_blank" rel="noopener">' + escHtml(a.name) + '</a>' +
-        '<span class="d">официальный сайт перевозчика</span></div>').join('');
-  } catch (e) {
-    box.innerHTML = '<div style="color:var(--muted);font-size:13px">Не удалось загрузить список перевозчиков.</div>';
-  }
-}
-
-// ── Календарь + график на одном экране ───────────────────────────────────
-function render() {
-  const wrap = $('#months');
-  const useCombined = $('#transfers').value === '1' && (DATA.combined || []).length;
-  const list = useCombined ? DATA.combined : (DATA.prices || []);
-  const byDate = new Map(list.map(p => [p.date, p]));
-  const values = list.map(p => p.price).filter(v => v != null);
-  const min = values.length ? Math.min(...values) : null;
-  const max = values.length ? Math.max(...values) : null;
-  const best = list.reduce((a, p) => (a == null || p.price < a.price ? p : a), null);
-  const from = $('#from').value, to = $('#to').value;
-  const months = [];
-  const d = new Date(from + 'T00:00:00Z');
-  const end = new Date(to + 'T00:00:00Z');
-  while (d <= end) {
-    const key = d.toISOString().slice(0, 7);
-    if (!months.includes(key)) months.push(key);
-    d.setUTCMonth(d.getUTCMonth() + 1, 1);
-  }
-  wrap.innerHTML = months.map(ym => {
-    const [y, m] = ym.split('-').map(Number);
-    const first = new Date(Date.UTC(y, m - 1, 1));
-    const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
-    const lead = (first.getUTCDay() + 6) % 7;
-    const monthPrices = list.filter(p => p.date.slice(0, 7) === ym);
-    const bestOfMonth = monthPrices.reduce((a, p) => (a == null || p.price < a.price ? p : a), null);
-    let cells = '';
-    for (let i = 0; i < lead; i++) cells += '<div class="cell empty"></div>';
-    for (let day = 1; day <= days; day++) {
-      const date = ym + '-' + String(day).padStart(2, '0');
-      const p = byDate.get(date);
-      if (!p) { cells += '<div class="cell empty"><div class="d">' + day + '</div><div class="u">—</div></div>'; continue; }
-      const delta = p.delta;
-      const cls = bestOfMonth && p.date === bestOfMonth.date ? ' best' : '';
-      cells += '<div class="cell' + cls + '" style="' + colorFor(p.price, min, max) + '" data-date="' + date + '">' +
-        (delta ? '<span class="delta ' + (delta < 0 ? 'down' : 'up') + '">' + (delta < 0 ? '▼' : '▲') + '</span>' : '') +
-        '<div class="d">' + day + '</div><div class="p">' + fmt(p.price).replace(' ₽','') + '</div><div class="u">₽</div></div>';
-    }
-    // Мини-график по месяцу: столбики по ценам.
-    let bars = '';
-    const maxH = 46;
-    for (const p of monthPrices) {
-      const h = max && min !== max ? Math.max(3, Math.round((p.price - min) / (max - min) * maxH)) : maxH / 2;
-      bars += '<div class="b" style="height:' + h + 'px"><span>' + dayOf(p.date) + '</span></div>';
-    }
-    return '<div class="month"><h3>' + monthTitle(ym) +
-      (bestOfMonth ? '<span class="badge ok">лучшая: ' + bestOfMonth.date + ' · ' + fmt(bestOfMonth.price) + '</span>' : '') +
-      '</h3><div class="grid">' +
-      ['пн','вт','ср','чт','пт','сб','вс'].map(x => '<div class="wd">' + x + '</div>').join('') + cells + '</div>' +
-      (bars ? '<div class="bars">' + bars + '</div>' : '<div style="color:var(--muted);font-size:12px;margin-top:8px">Нет цен за месяц</div>') +
-      '<div class="legend"><span>дешевле</span><span class="grad"></span><span>дороже</span>' +
-      '<span style="margin-left:auto">значения: ' + monthPrices.length + '</span></div></div>';
-  }).join('');
-  wrap.onclick = (e) => {
-    const c = e.target.closest('.cell[data-date]'); if (!c) return;
-    showDetails(byDate.get(c.dataset.date));
-  };
-  if (best) showDetails(best);
-}
-
-function dayOf(date) { return String(date).slice(8, 10); }
-
-function showDetails(p) {
-  if (!p) { $('#dTitle').textContent = 'Выберите дату'; $('#dBody').innerHTML = ''; return; }
-  $('#dTitle').textContent = p.date + ' — ' + fmt(p.price);
-  const rows = [
-    ['Цена', fmt(p.price)],
-    ['Тип', p.transfers ? ('с пересадкой' + (p.transfer_count ? ' (пересадок: ' + p.transfer_count + ')' : '') + (p.hub_name ? ' через ' + p.hub_name : '')) : 'прямой рейс'],
-    ['Сегменты', (p.segments || []).map(s => s.origin + '→' + s.destination + ' ' + s.date + ' — ' + fmt(s.price)).join('; ') || '—'],
-    ['Источник', p.source || '—'],
-    ['Обновлено', p.checked_at ? dt(p.checked_at) : '—'],
-    ['Изменение', p.prev_price ? ('было ' + fmt(p.prev_price) + ' → стало ' + fmt(p.price)) : 'первый замер'],
-  ];
-  $('#dBody').innerHTML = rows.map(([k, v]) => '<div class="kpi"><span>' + k + '</span><b style="font-size:14px">' + escHtml(String(v)) + '</b></div>').join('');
-}
-
-fillSelects();
-// Параметры ссылки: ?origin=UTP&destination=UUS&from=2027-01-01&to=2027-01-15&transfers=1&max_transfers=1&max_layover=3&round_trip=0
-(function applyQuery() {
-  const q = new URLSearchParams(location.search);
-  const setSel = (sel, val) => {
-    if (!val) return;
-    const el = $(sel);
-    if (!el) return;
-    if (!el.querySelector('option[value="' + val + '"]')) {
-      const o = document.createElement('option'); o.value = val; o.textContent = val; el.appendChild(o);
-    }
-    el.value = val;
-  };
-  setSel('#origin', (q.get('origin') || '').toUpperCase());
-  setSel('#destination', (q.get('destination') || '').toUpperCase());
-  if (q.get('from')) $('#from').value = q.get('from');
-  if (q.get('to')) $('#to').value = q.get('to');
-  if (q.get('transfers')) $('#transfers').value = q.get('transfers');
-  if (q.get('max_transfers')) $('#maxTransfers').value = q.get('max_transfers');
-  if (q.get('max_layover')) $('#maxLayover').value = q.get('max_layover');
-  if (q.get('round_trip')) $('#roundTrip').value = q.get('round_trip');
-})();
-quickRoutes();
-renderChips();
-makeSearch('origin');
-makeSearch('dest');
-$('#swap').onclick = swapDirection;
-$('#refresh').onclick = load;
-['#transfers', '#maxTransfers', '#maxLayover', '#roundTrip', '#from', '#to'].forEach((sel) => {
-  const el = $(sel);
-  if (el) el.addEventListener('change', load);
 });
-load();
+document.addEventListener('click', function (e) {
+  if (!e.target.closest('.place')) Object.keys(FLD).forEach(closeSugg);
+});
 
-// Telegram-режим: реальный initData, без data-public=1.
-(function telegramMode() {
-  const tg = window.Telegram && window.Telegram.WebApp;
-  const el = $('#mode');
-  if (tg && tg.initData) {
-    el.className = 'mode tg';
-    el.textContent = 'режим: Telegram · проверка initData…';
-    try { tg.ready(); tg.expand(); } catch (e) {}
-    if (tg.MainButton) {
-      tg.MainButton.setText('Обновить цены');
-      tg.MainButton.onClick(load);
+$('backToggle').onclick = function () {
+  S.backOn = !S.backOn;
+  $('backBody').hidden = !S.backOn;
+  $('backToggle').textContent = S.backOn ? 'Убрать обратный рейс' : 'Добавить обратный рейс';
+  if (S.backOn && !$('backOrigin').value && S.out.dest) {
+    S.back.origin = { name: S.out.dest.name, code: S.out.dest.code, cc: S.out.dest.cc, group: S.out.dest.group };
+    S.back.dest = { name: S.out.origin.name, code: S.out.origin.code, group: 'city' };
+    $('backOrigin').value = S.back.origin.name;
+    $('backDestination').value = S.back.dest.name;
+  }
+};
+
+$('clearForm').onclick = function () {
+  $('origin').value = '';
+  $('destination').value = '';
+  $('backOrigin').value = '';
+  $('backDestination').value = '';
+  $('exact').value = '';
+  $('exactTo').value = '';
+  $('returnDate').value = '';
+  $('returnTo').value = '';
+  $('results').innerHTML = '';
+  S.out.origin = null; S.out.dest = null;
+  S.back.origin = null; S.back.dest = null;
+  $('origin').focus();
+};
+
+$('legs').onchange = function () { S.legs = this.value; };
+$('form').addEventListener('submit', search);
+
+/* параметры ссылки */
+(function applyQuery() {
+  var q = new URLSearchParams(location.search);
+  function find(code) {
+    if (!code) return null;
+    var up = code.toUpperCase();
+    var loc = LOCAL.filter(function (p) { return p.code === up; })[0];
+    return loc ? { name: loc.name, code: up, cc: loc.cc, group: loc.group } : null;
+  }
+  var o = find(q.get('origin')), d = find(q.get('destination'));
+  if (o) { S.out.origin = o; $('origin').value = o.name; }
+  if (d) { S.out.dest = d; $('destination').value = d.name; renderCountryCities('out'); }
+  if (q.get('from')) $('exact').value = q.get('from');
+  if (q.get('to')) $('exactTo').value = q.get('to');
+  if (q.get('b_origin') || q.get('b_destination')) {
+    var bo = find(q.get('b_origin')), bd = find(q.get('b_destination'));
+    if (bo) { S.back.origin = bo; $('backOrigin').value = bo.name; }
+    if (bd) { S.back.dest = bd; $('backDestination').value = bd.name; }
+    if (q.get('b_from')) $('returnDate').value = q.get('b_from');
+    if (q.get('b_to')) $('returnTo').value = q.get('b_to');
+    S.backOn = true;
+    $('backBody').hidden = false;
+    $('backToggle').textContent = 'Убрать обратный рейс';
+  }
+  var legs = q.get('legs');
+  if (legs && ['any', 'direct', 'changes'].indexOf(legs) >= 0) {
+    S.legs = legs;
+    $('legs').value = legs;
+  }
+  if (o && d && $('exact').value && $('exactTo').value) setTimeout(search, 120);
+
+  if (PRE) {
+    var po = find(PRE.origin), pd = find(PRE.destination);
+    if (po) { S.out.origin = po; $('origin').value = po.name; }
+    if (pd) { S.out.dest = pd; $('destination').value = pd.name; renderCountryCities('out'); }
+    $('exact').value = PRE.from; $('exactTo').value = PRE.to;
+    if (PRE.back) {
+      var pbo = find(PRE.back.origin), pbd = find(PRE.back.destination);
+      if (pbo) { S.back.origin = pbo; $('backOrigin').value = pbo.name; }
+      if (pbd) { S.back.dest = pbd; $('backDestination').value = pbd.name; }
+      $('returnDate').value = PRE.back.from; $('returnTo').value = PRE.back.to;
+      S.backOn = true;
+      $('backBody').hidden = false;
+      $('backToggle').textContent = 'Убрать обратный рейс';
     }
+    setTimeout(search, 120);
+  }
+})();
+
+/* Telegram-режим */
+(function telegramMode() {
+  var tg = window.Telegram && window.Telegram.WebApp;
+  if (!tg) return;
+  try { tg.ready(); tg.expand(); } catch (e) {}
+  if (tg.MainButton) {
+    tg.MainButton.setText('Найти');
+    tg.MainButton.onClick(function () { search(); });
+  }
+  if (tg.initData) {
     fetch('/api/telegram/verify', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ initData: tg.initData }),
-      cache: 'no-store',
-    })
-      .then((r) => r.json())
-      .then((d) => {
-        if (d.ok && d.user) {
-          el.textContent = 'режим: Telegram · ' + (d.user.name || 'пользователь') + (d.user.handle ? ' ' + d.user.handle : '') + ' · initData подтверждён';
-        } else if (d.reason === 'no_bot_token') {
-          el.textContent = 'режим: Telegram · initData получен, серверная проверка отключена (нет токена бота)';
-        } else {
-          el.textContent = 'режим: Telegram · initData не прошёл проверку';
-        }
-      })
-      .catch(() => { el.textContent = 'режим: Telegram · initData получен, сервер недоступен'; });
-  } else {
-    el.textContent = 'режим: браузер (Telegram initData не передан)';
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ initData: tg.initData }), cache: 'no-store'
+    }).catch(function () {});
   }
 })();
 </script>
