@@ -39,6 +39,7 @@ const DEFAULT_ROUTES = [
   { origin: 'UFO', destination: 'DXB' }, { origin: 'DXB', destination: 'UFO' },
   { origin: 'UFO', destination: 'BKK' }, { origin: 'BKK', destination: 'UFO' },
   { origin: 'UFO', destination: 'HKT' }, { origin: 'HKT', destination: 'UFO' },
+  { origin: 'UFO', destination: 'UTP' }, { origin: 'UTP', destination: 'UFO' },
   { origin: 'UFO', destination: 'KUL' }, { origin: 'KUL', destination: 'UFO' },
   { origin: 'UFO', destination: 'DPS' }, { origin: 'DPS', destination: 'UFO' },
 ];

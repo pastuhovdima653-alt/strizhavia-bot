@@ -93,12 +93,51 @@ function placeRecord({ name, name_en, cc, lat, lon, type, pref, source }) {
   };
 }
 
+
+/**
+ * Главные аэропорты стран: если пользователь ищет страну («Таиланд», «Грузия»),
+ * отдаём её крупный международный узел, а не случайный ближайший аэропорт.
+ */
+const COUNTRY_HUB = {
+  TH: 'BKK', VN: 'SGN', ID: 'CGK', MY: 'KUL', SG: 'SIN', IN: 'DEL', PH: 'MNL',
+  CN: 'PEK', JP: 'HND', KR: 'ICN', TW: 'TPE', HK: 'HKG', MO: 'MFM', LK: 'CMB',
+  MV: 'MLE', TH2: 'HKT', IL: 'TLV', JO: 'AMM', LB: 'BEY', EG: 'CAI', MA: 'CMN',
+  AE: 'DXB', QA: 'DOH', SA: 'JED', TR: 'IST', GE: 'TBS', AM: 'EVN', AZ: 'GYD',
+  KZ: 'ALA', UZ: 'TAS', KG: 'FRU', TJ: 'DYU', BY: 'MSQ', MD: 'KIV', UA: 'IEV',
+  MN: 'UBN', RS: 'BEG', AL: 'TIA', BA: 'SJJ, LC', ME: 'TGD', MK: 'SKP',
+  BG: 'SOF', RO: 'OTP', HU: 'BUD', RS2: 'BEG', AM2: 'EVN', MD2: 'KIV',
+};
+
+function countryHub(cc) {
+  const hub = COUNTRY_HUB[String(cc || '').toUpperCase()];
+  if (!hub) return null;
+  const a = AIRPORT_BY_IATA.get(hub);
+  if (!a) return null;
+  return { iata: a[0], name: a[1], city: IATA_RU[a[0]] || a[2], country: a[3], lat: a[4], lon: a[5], distance_km: 0 };
+}
+
 /** Поиск по встроенному справочнику. */
 export function searchDirectory(query, lang = 'ru') {
   const q = norm(query);
   if (!q) return [];
   const qLat = translit(q);
   const out = [];
+
+  // Страна как запрос → главный аэропорт страны.
+  for (const [cc, ruName] of Object.entries(CC_RU)) {
+    const enName = CC_EN[cc] || cc;
+    if (norm(ruName) === q || norm(enName) === q || norm(enName).startsWith(q)) {
+      const hub = countryHub(cc);
+      if (hub) {
+        out.push({
+          name: ruName, name_en: enName, country: ruName, country_en: enName,
+          lat: hub.lat, lon: hub.lon, type: 'country',
+          airport: hub, nearby_airports: nearbyAirports(hub.lat ?? 0, hub.lon ?? 0, cc, 3, hub.iata),
+          source: 'directory', score: 120,
+        });
+      }
+    }
+  }
   for (const [ru, en, cc, lat, lon, type, pref] of PLACES) {
     const nr = norm(ru), ne = norm(en);
     let score = 0;
