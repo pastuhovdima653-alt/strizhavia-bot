@@ -55,5 +55,10 @@ check(nowhere.status === 200 && nowhere.body.ok === true && nowhere.body.results
 const prices = await j('/api/prices?origin=HKT&destination=UFO&from=2026-01-01&to=2026-01-10');
 check(prices.status === 200 && prices.body.ok === true, 'пустое направление → ok, без ошибки (цен: ' + (prices.body.prices || []).length + ')');
 
+const tr = await j('/api/prices?origin=HKT&destination=UFO&from=2026-01-01&to=2026-01-10&transfers=1');
+check(tr.body.transfers === true, 'transfers=1 распознан');
+check(Array.isArray(tr.body.combined), 'combined — массив (прямые + связки)');
+check(tr.body.connections !== null, 'connections присутствует при transfers=1');
+
 console.log(fail ? '\nПРОВАЛЕНО: ' + fail : '\nВсе проверки пройдены');
 process.exit(fail ? 1 : 0);
