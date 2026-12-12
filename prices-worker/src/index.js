@@ -397,6 +397,44 @@ async function apiPrices(url, env) {
   };
 }
 
+
+/**
+ * Цены с запасным путём: сначала KV, если там пусто или устарело — берём напрямую
+ * у источника (без записи в KV), чтобы график и календарь работали сразу.
+ */
+async function pricesWithLiveFallback(env, origin, destination, from, to) {
+  let prices = await readPrices(env, origin, destination, from, to);
+  const newest = prices.reduce((a, p) => (a == null || p.checked_at > a.checked_at ? p.checked_at : a), null);
+  const stale = !newest || Date.now() - Date.parse(newest) > STALE_HOURS * 3600e3;
+  if (!stale) return prices;
+  try {
+    const live = await collectPrices({ origin, destination, from, to, env });
+    if (!live || live.source === 'demo' || !live.prices || !live.prices.size) return prices;
+    const checkedAt = new Date().toISOString();
+    const byDate = new Map(prices.map((p) => [p.date, p]));
+    const merged = [];
+    for (const [date, price] of live.prices) {
+      if (date < from || date > to) continue;
+      const prev = byDate.get(date);
+      const prevPrice = prev && typeof prev.price === 'number' ? prev.price : null;
+      const history = Array.isArray(prev && prev.history) ? prev.history.slice() : [];
+      history.push({ price, checked_at: checkedAt });
+      while (history.length > 12) history.shift();
+      merged.push({
+        origin, destination, date, price,
+        prev_price: prevPrice,
+        delta: prevPrice == null ? null : price - prevPrice,
+        source: live.source, checked_at: checkedAt, history,
+      });
+      byDate.set(date, merged[merged.length - 1]);
+    }
+    if (merged.length) prices = merged;
+  } catch {
+    /* источник недоступен — отдаём то, что есть в KV */
+  }
+  return prices;
+}
+
 /* ───────────────────────────── график ───────────────────────── */
 
 async function chartResponse(url, env, kind) {
@@ -407,7 +445,7 @@ async function chartResponse(url, env, kind) {
   const to = url.searchParams.get('to') || defTo;
   const mode = url.searchParams.get('mode') || 'both';
 
-  const prices = await readPrices(env, origin, destination, from, to);
+  const prices = await pricesWithLiveFallback(env, origin, destination, from, to);
   if (!prices.length) {
     return new Response(kind === 'svg'
       ? '<svg xmlns="http://www.w3.org/2000/svg" width="420" height="80"><rect width="100%" height="100%" fill="#f4f5f7"/><text x="16" y="46" font-size="14" fill="#6b7280">Нет данных. Запустите обновление цен.</text></svg>'
