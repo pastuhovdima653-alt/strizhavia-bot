@@ -29,13 +29,13 @@ def deploy(project, root):
         digest = hashlib.md5(open(full, "rb").read()).hexdigest()
         manifest["files"][rel] = digest
         args += ["-F", f"file@{rel}=@{full}"]
-    manifest_path = os.path.join(root, ".manifest.json")
+    manifest_path = os.path.join(root, "pages-manifest.json")
     with open(manifest_path, "w") as f:
         json.dump(manifest, f)
     try:
         cmd = ["curl", "-s", "-X", "POST",
                "-H", f"Authorization: Bearer {TOKEN}",
-               "-F", "manifest=@.manifest.json;type=application/json"] + args + [
+               "-F", "manifest=@pages-manifest.json;type=application/json"] + args + [
                f"{API}/{project}/deployments"]
         out = subprocess.run(cmd, cwd=root, capture_output=True, text=True).stdout
     finally:

@@ -48,7 +48,7 @@ body {
   right: 0;
   z-index: 30;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: 2px;
   padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
   background: rgba(3, 14, 11, 0.94);
@@ -208,3 +208,113 @@ body {
 
 .loader { text-align: center; padding: 30px 0; color: var(--text-dim); font-size: 0.88rem; }
 .error-box { color: #F2A0A0; font-size: 0.85rem; padding: 14px; border-radius: var(--r-md); border: 1px solid rgba(242,160,160,0.3); background: rgba(242,160,160,0.06); }
+
+/* --- Игровой слой --- */
+.level-badge { margin-top: 6px; }
+.level-progress-wrap { display: grid; gap: 8px; }
+.level-next { font-size: 0.76rem; }
+
+.badge-card {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 12px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+  margin-bottom: 8px;
+}
+.badge-emoji { font-size: 1.5rem; flex: none; width: 34px; text-align: center; }
+.badge-title { font-size: 0.92rem; font-weight: 600; }
+.badge-desc { font-size: 0.76rem; color: var(--text-dim); }
+
+.top-row {
+  display: grid;
+  grid-template-columns: 26px 1fr auto auto;
+  gap: 10px;
+  align-items: center;
+  padding: 9px 4px;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.86rem;
+}
+.top-row:last-child { border-bottom: 0; }
+.top-row.me { background: rgba(45, 212, 191, 0.08); border-radius: var(--r-sm); padding-left: 8px; padding-right: 8px; }
+.top-rank { color: var(--gold-soft); font-weight: 700; }
+.top-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top-city { font-size: 0.72rem; color: var(--text-dim); }
+.top-points { font-weight: 700; color: var(--teal); }
+
+.pot-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.pot-demo-note { font-size: 0.72rem; color: var(--gold-soft); margin-top: 8px; }
+.pot-comment-box { margin-top: 10px; display: grid; gap: 8px; }
+.comment-input {
+  width: 100%;
+  min-height: 74px;
+  padding: 12px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 0.88rem;
+  resize: vertical;
+}
+
+.task { position: relative; overflow: hidden; }
+.task-flash { animation: taskFlash 1.2s ease; }
+@keyframes taskFlash {
+  0% { box-shadow: 0 0 0 0 rgba(45, 212, 191, 0.5); }
+  30% { box-shadow: 0 0 0 8px rgba(45, 212, 191, 0.12); }
+  100% { box-shadow: 0 0 0 0 rgba(45, 212, 191, 0); }
+}
+.points-fly {
+  position: absolute;
+  right: 16px;
+  top: 10px;
+  font-weight: 700;
+  font-size: 1.05rem;
+  color: var(--gold-soft);
+  animation: pointsFly 1.3s ease forwards;
+  pointer-events: none;
+}
+@keyframes pointsFly {
+  0% { opacity: 0; transform: translateY(6px) scale(0.9); }
+  20% { opacity: 1; transform: translateY(-2px) scale(1.08); }
+  100% { opacity: 0; transform: translateY(-22px) scale(1); }
+}
+
+.gw-result {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: var(--r-sm);
+  border: 1px solid rgba(232, 200, 122, 0.32);
+  background: rgba(232, 200, 122, 0.07);
+  font-size: 0.8rem;
+}
+.gw-result-title { font-size: 0.9rem; margin-bottom: 6px; }
+.gw-result-line { color: var(--text-muted); line-height: 1.5; }
+.gw-result-line code { font-size: 0.72rem; word-break: break-all; color: var(--gold-soft); }
+.gw-result-line.ok { color: var(--emerald-soft); }
+.gw-result-line.bad { color: #F2A0A0; }
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 86px;
+  transform: translate(-50%, 12px);
+  max-width: 88vw;
+  padding: 11px 16px;
+  border-radius: 999px;
+  background: rgba(8, 32, 26, 0.95);
+  border: 1px solid var(--glass-border-strong);
+  color: var(--text);
+  font-size: 0.83rem;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+  z-index: 60;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.toast.good { border-color: rgba(16, 185, 129, 0.5); }
+.toast.warn { border-color: rgba(232, 200, 122, 0.5); }
+.toast.gold { border-color: rgba(232, 200, 122, 0.6); color: var(--gold-soft); }
