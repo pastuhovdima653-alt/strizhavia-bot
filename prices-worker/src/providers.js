@@ -1,3 +1,5 @@
+import { memo } from './livecache.js';
+
 /**
  * Источники цен для сборщика «Стриж Авиабилеты».
  *
@@ -228,8 +230,18 @@ async function aviasalesExplore({ origin, destination, from, to }) {
   return normalizePrices(items);
 }
 
-/** Авиакасса: календарь цен по датам, без ключа. */
+/**
+ * Авиакасса: календарь цен по датам, без ключа.
+ *
+ * Ответ кешируется в памяти инстанса на 5 минут: когда KV недоступен,
+ * API ходит к источнику напрямую, и нельзя дёргать его на каждый запрос.
+ */
 export async function aviakassaCalendar({ origin, destination, from, to }) {
+  const cacheKey = `${akAirport(origin)}>${akAirport(destination)}|${from}|${to}`;
+  return memo(cacheKey, async () => aviakassaCalendarUncached({ origin, destination, from, to }));
+}
+
+async function aviakassaCalendarUncached({ origin, destination, from, to }) {
   const map = new Map();
   const chunks = monthChunks(from, to);
   for (const [cFrom, cTo] of chunks) {

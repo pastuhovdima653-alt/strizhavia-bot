@@ -22,6 +22,7 @@ import { miniAppHtml } from './miniapp.js';
 import { buildLayout, layoutToSvg, layoutToPng } from './chart.js';
 import { handlePlacesRoutes } from './places.js';
 import { collectConnections } from './connections.js';
+import { newKvState, safeKV, probeKV } from './kvguard.js';
 
 const API = 'https://api.telegram.org';
 
@@ -54,6 +55,11 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const p = url.pathname;
+    // KV — только ускоритель. Ошибки KV (дневные лимиты list/put) не должны
+    // превращать ответ в 500: оборачиваем привязку в безопасный слой,
+    // а данные в таком случае берём напрямую у живого источника.
+    const kvState = newKvState();
+    env = { ...env, PRICES: safeKV(env.PRICES, kvState), __kvState: kvState };
 
     try {
       if (p === '/' || p === '/index.html') {
@@ -62,6 +68,8 @@ export default {
         });
       }
       if (p === '/api/health') {
+        await probeKV(kvState);
+        const updatedAt = env.PRICES ? await env.PRICES.get('meta:updated') : null;
         return json({
           ok: true,
           service: 'strizh-prices',
@@ -69,7 +77,11 @@ export default {
           now: new Date().toISOString(),
           providers: providerStatus(env),
           routes: await getRoutes(env),
-          updated_at: env.PRICES ? await env.PRICES.get('meta:updated') : null,
+          updated_at: updatedAt,
+          kv: kvState.kv,
+          fallback: 'active',
+          fallback_used: kvState.degraded,
+          kv_errors: kvState.errors,
         });
       }
       if (p === '/api/refresh') {
@@ -463,6 +475,7 @@ async function routeData(url, env) {
   const newestBefore = prices.reduce((a, p) => (a == null || p.checked_at > a.checked_at ? p.checked_at : a), null);
   const isStale = !newestBefore || Date.now() - Date.parse(newestBefore) > STALE_HOURS * 3600e3;
   let attempts = [];
+  let usedLive = false;
   if (isStale) {
     try {
       const live = await collectPrices({ origin, destination, from: periodFrom, to: periodTo, env });
@@ -486,7 +499,10 @@ async function routeData(url, env) {
           });
           byDate.set(date, merged[merged.length - 1]);
         }
-        prices = merged.length ? merged : prices;
+        if (merged.length) {
+          prices = merged;
+          usedLive = true;
+        }
       }
     } catch {
       /* не смогли получить живые данные — отдаём то, что есть в KV */
@@ -615,6 +631,8 @@ async function routeData(url, env) {
     source: sources.join(',') || (connections && connections.options && connections.options.length
       ? `связки (${connections.options.length})`
       : 'нет данных'),
+    // Честно показываем, откуда цифры: из кеша KV или напрямую у живого источника.
+    data_source: usedLive ? 'live' : 'kv',
     generated_at: updatedAt,
     stale: staleNow,
     stale_hours: STALE_HOURS,
