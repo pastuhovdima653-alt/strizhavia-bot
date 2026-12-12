@@ -183,7 +183,17 @@ async function getRoutes(env) {
   if (!raw) return DEFAULT_ROUTES;
   try {
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) && parsed.length ? parsed : DEFAULT_ROUTES;
+    if (!Array.isArray(parsed) || !parsed.length) return DEFAULT_ROUTES;
+    // Объединяем с дефолтными: в KV мог остаться старый короткий список.
+    const seen = new Set();
+    const merged = [];
+    for (const r of [...DEFAULT_ROUTES, ...parsed]) {
+      const key = `${r.origin}-${r.destination}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      merged.push(r);
+    }
+    return merged;
   } catch {
     return DEFAULT_ROUTES;
   }
