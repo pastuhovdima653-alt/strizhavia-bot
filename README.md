@@ -112,3 +112,22 @@ Workflow `bot-deploy.yml` делает то же самое автоматиче
 
 Код — под вашей лицензией (по умолчанию MIT, файл `LICENSE` при необходимости добавить).
 Цены, показанные на лендинге, — примеры оформления; фактические суммы зависят от агрегатора и даты поиска.
+
+---
+
+## Сборщик цен + Mini App «Календарь цен» (`prices-worker/`)
+
+Отдельный Cloudflare Worker `strizh-prices` (не связан с живым ботом):
+
+- Mini App с интерактивным календарём цен в стиле Ozon Travel —
+  <https://strizh-prices.strizhavia.workers.dev/>;
+- API цен: `/api/prices?origin=UFO&destination=SVO&from=…&to=…`;
+- PNG-график: `/chart.png?origin=…&destination=…&from=…&to=…&mode=both`;
+- KV `PRICES`, cron `0 * * * *`, деплой — `.github/workflows/prices-deploy.yml`.
+
+Источники цен: Travelpayouts Data API (нужен токен `TRAVELPAYOUTS_TOKEN`), Aviasales explore-api
+(без ключа, но отдаёт пустой массив), иначе — демо-цены с явной пометкой. Инструкция для Димы
+(как получить ключ, как подключить свой Telegram-бот) — в `prices-worker/README.md`.
+
+Модуль для живого бота (`bot-prices/`, история цен + команда `/chart`): инструкция по двум правкам —
+`bot-prices/README.md` и `bot-prices/integrate_snippet.py`.

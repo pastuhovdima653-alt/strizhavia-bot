@@ -1,0 +1,24 @@
+name = "strizh-prices"
+main = "src/index.js"
+compatibility_date = "2024-11-01"
+
+# Сборщик цен: раз в час (UTC)
+[triggers]
+crons = ["0 * * * *"]
+
+# KV с ценами: price:<origin>:<destination>:<date> и hist:<origin>:<destination>:<date>
+#   npx wrangler kv namespace create PRICES
+[[kv_namespaces]]
+binding = "PRICES"
+id = "8a5f248bdef94100bf9c6e7999425605"
+
+[vars]
+# Токен Travelpayouts Data API. Пусто — работает демо-режим.
+# Надёжнее: npx wrangler secret put TRAVELPAYOUTS_TOKEN
+TRAVELPAYOUTS_TOKEN = ""
+# Публичный адрес Mini App (для подписи в Telegram)
+PUBLIC_URL = ""
+# Секрет проверки заголовка X-Telegram-Bot-Api-Secret-Token:
+#   npx wrangler secret put WEBHOOK_SECRET
+# Токен СВОЕГО бота (не живой @SakhalinTenderDesk2026Bot!):
+#   npx wrangler secret put PRICE_BOT_TOKEN

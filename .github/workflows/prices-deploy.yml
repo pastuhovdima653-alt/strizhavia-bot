@@ -1,0 +1,56 @@
+name: Deploy prices worker
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'prices-worker/**'
+      - '.github/workflows/prices-deploy.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-prices-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: '20'
+
+jobs:
+  deploy-worker:
+    name: Deploy Cloudflare Worker (сборщик цен + Mini App)
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://strizh-prices.strizhavia.workers.dev
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install dependencies
+        working-directory: prices-worker
+        run: npm install --no-audit --no-fund
+
+      - name: Deploy worker
+        uses: cloudflare/wrangler-action@2ef9f398b9175c68f953e40d679493850d640a85 # v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: prices-worker
+          command: deploy
+
+      - name: Проверить статус
+        run: |
+          set -euo pipefail
+          curl -sS https://strizh-prices.strizhavia.workers.dev/api/health
+          echo

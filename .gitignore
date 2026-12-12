@@ -28,3 +28,9 @@ bot/state/
 bot/logs/
 # Превью картинок, которые бот показывает в чате
 bot/media/
+
+__pycache__/
+*.pyc
+bot-prices/data/
+.env
+*.db
