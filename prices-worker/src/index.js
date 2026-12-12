@@ -602,7 +602,9 @@ async function routeData(url, env) {
     destination,
     from: periodFrom,
     to: periodTo,
-    source: sources.join(',') || 'нет данных',
+    source: sources.join(',') || (connections && connections.options && connections.options.length
+      ? `связки (${connections.options.length})`
+      : 'нет данных'),
     generated_at: updatedAt,
     stale: staleNow,
     stale_hours: STALE_HOURS,

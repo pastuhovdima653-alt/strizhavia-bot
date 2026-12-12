@@ -59,8 +59,8 @@ const ROUTES = (() => {
   out.push({ o: 'SVO', d: 'UFO', from: 'Москва', to: 'Южно-Сахалинск' });
   out.push({ o: 'HKT', d: 'UFO', from: 'Пхукет', to: 'Южно-Сахалинск' });
   out.push({ o: 'UFO', d: 'HKT', from: 'Южно-Сахалинск', to: 'Пхукет' });
-  out.push({ o: 'UTP', d: 'UFO', from: 'Харьков', to: 'Южно-Сахалинск' });
-  out.push({ o: 'UFO', d: 'UTP', from: 'Южно-Сахалинск', to: 'Харьков' });
+  out.push({ o: 'UTP', d: 'UFO', from: 'Паттайя', to: 'Южно-Сахалинск' });
+  out.push({ o: 'UFO', d: 'UTP', from: 'Южно-Сахалинск', to: 'Паттайя' });
   return out;
 })();
 

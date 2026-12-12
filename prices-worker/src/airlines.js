@@ -9,7 +9,7 @@
 
 export const AIRPORTS = {
   UUS: { name: 'Южно-Сахалинск', country: 'Россия' },
-  UTP: { name: 'Харьков', country: 'Украина' },
+  UTP: { name: 'Паттайя (У-Тапао)', country: 'Таиланд' },
   SVO: { name: 'Москва (Шереметьево)', country: 'Россия' },
   KHV: { name: 'Хабаровск', country: 'Россия' },
   VVO: { name: 'Владивосток', country: 'Россия' },
@@ -68,7 +68,7 @@ const C = {
 const BY_AIRPORT = {
   UUS: ['S7', 'SU', 'FV', 'NW', 'VL', 'RF'],
   SVO: ['SU', 'S7', 'FV', 'NW', 'VP', 'U6', 'IO', 'RF'],
-  UTP: ['KQ', 'BZ', 'W6', 'A9', 'NK', 'PS', 'TK'],
+  UTP: ['TG', 'FD', 'VJ', 'PG', 'TR', 'SQ', 'SU', 'S7'],
   KHV: ['NW', 'S7', 'VL', 'FV'],
   VVO: ['NW', 'VL', 'S7', 'FV'],
   BKK: ['TG', 'FD', 'VJ', 'PG', 'TR', 'SQ', 'KE', 'ID', 'CI', 'MU', 'CZ'],
@@ -81,15 +81,15 @@ const BY_AIRPORT = {
 /** Точные пары: перевозчики, летающие по конкретному направлению. */
 const BY_ROUTE = {
   'UUS-SVO': ['S7', 'SU', 'FV', 'NW', 'VL', 'RF', 'VP', 'U6', 'IO'],
-  'UUS-UTP': ['KQ', 'BZ', 'A9', 'NK', 'S7', 'W6', 'TK'],
+  'UUS-UTP': ['TG', 'FD', 'VJ', 'PG', 'S7', 'SU', 'FV'],
   'UUS-BKK': ['TG', 'FD', 'VJ', 'PG', 'TR', 'SQ', 'KE', 'ID', 'CI'],
   'UUS-KHV': ['NW', 'S7', 'VL', 'FV'],
   'UUS-VVO': ['NW', 'VL', 'S7'],
   'UUS-DXB': ['FZ', 'SU', 'TG', 'SQ'],
   'UUS-IST': ['TK', 'SU'],
   'SVO-BKK': ['TG', 'FD', 'VJ', 'PG', 'TR', 'SQ', 'KE', 'CI', 'MU', 'CZ'],
-  'UTP-SVO': ['PS', 'TK', 'SU', 'S7', 'A9', 'W6'],
-  'UTP-BKK': ['TK', 'SU', 'TG', 'SQ'],
+  'UTP-SVO': ['TG', 'FD', 'SU', 'S7'],
+  'UTP-BKK': ['TG', 'FD', 'VJ', 'PG', 'TR', 'SQ'],
 };
 
 function key(o, d) {
