@@ -46,6 +46,13 @@
     <div id="gwList"><div class="loader">Загружаем розыгрыши…</div></div>
   </section>
 
+  <!-- Топ -->
+  <section class="view" id="view-top">
+    <h2 class="view-title">Топ</h2>
+    <p class="view-lead">Рейтинг по очкам: мой город и весь остров. Обновляется по мере добрых дел.</p>
+    <div id="topList"><div class="loader">Загружаем топ…</div></div>
+  </section>
+
   <!-- Отчётность -->
   <section class="view" id="view-report">
     <h2 class="view-title">Отчётность</h2>
@@ -66,15 +73,26 @@
 
   <!-- Профиль -->
   <section class="view" id="view-profile">
-    <h2 class="view-title">Профиль</h2>
+    <h2 class="view-title">Мой профиль</h2>
     <div class="card profile-head">
       <div class="avatar" id="avatar">Д</div>
       <div>
         <div class="profile-name" id="profileName">Демо-участник</div>
         <div class="profile-city" id="profileCity">Южно-Сахалинск, Сахалинская область</div>
+        <div class="badge level-badge" id="levelBadge">Уровень 1</div>
       </div>
     </div>
-    <div class="stat-row" id="statRow"></div>
+    <div class="card" style="margin-bottom:14px">
+      <div class="level-progress-wrap">
+        <div class="progress"><span id="levelProgress" style="width:0%"></span></div>
+        <div class="dim level-next" id="levelNext">До следующего уровня…</div>
+      </div>
+    </div>
+    <div class="stat-row" id="profileStats"></div>
+    <div class="card" style="margin-bottom:14px">
+      <h3 style="margin-bottom:10px">Бейджи</h3>
+      <div id="badgeList"></div>
+    </div>
     <div class="card" style="margin-bottom:14px">
       <h3 style="margin-bottom:10px">Ваш город и регион</h3>
       <div class="select-row">
@@ -84,7 +102,7 @@
     </div>
     <div class="card-soft">
       <ul class="list-note">
-        <li>Профиль демонстрационный: Telegram-данные не запрашиваются в этой сборке.</li>
+        <li id="sessionNote">Профиль демонстрационный.</li>
         <li>Платёжные данные не собираются и не хранятся.</li>
         <li>Участие в розыгрышах бесплатное, шансы не покупаются.</li>
         <li>Доход площадки — только разрешённая реклама; благотворительные средства идут отдельным контуром.</li>
@@ -106,6 +124,10 @@
   <button class="tab" data-view="view-giveaways">
     <svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M3 12h18"/><path d="M12 8v13"/><path d="M12 8S9 3 7 5s5 3 5 3zM12 8s3-5 5-3-5 3-5 3z"/></svg>
     Розыгрыши
+  </button>
+  <button class="tab" data-view="view-top">
+    <svg viewBox="0 0 24 24"><path d="M4 20V10M12 20V4M20 20v-7"/></svg>
+    Топ
   </button>
   <button class="tab" data-view="view-report">
     <svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>

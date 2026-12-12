@@ -10,6 +10,32 @@ id = "45e464d18e0c45b5b199ceb3253d7432"
 
 [vars]
 # Публичный адрес Mini App (для подписи в Telegram). Заполняется позже.
-PUBLIC_URL = ""
+PUBLIC_URL = "https://podelis-miniapp.pages.dev"
 # Платёжные интеграции отсутствуют. Платёжные ключи не используются.
 DEMO_MODE = "1"
+
+# Надёжное хранилище игрового слоя (Durable Object).
+# Нужно, потому что дневной лимит записей Cloudflare KV на бесплатном тарифе
+# может исчерпаться — игровой слой не должен от этого ломаться.
+[[durable_objects.bindings]]
+name = "GAME_DO"
+class_name = "GameDO"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["GameDO"]
+
+# Хранилище подсистемы v2 (MASTER-ТЗ): Durable Object на SQLite.
+# Нужен потому, что дневной лимит записей KV на free-плане (1000/сутки)
+# исчерпан демо-пространством PODELIS, а DO считает запросы, а не записи.
+[[kv_namespaces]]
+binding = "PODELIS2"
+id = "007eeb1ab4bc484c8e664fbfd20725ea"
+
+[[durable_objects.bindings]]
+name = "MASTER_DO"
+class_name = "MasterDO"
+
+[[migrations]]
+tag = "v2-master"
+new_sqlite_classes = ["MasterDO"]

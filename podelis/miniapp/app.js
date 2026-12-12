@@ -1,7 +1,12 @@
 /**
  * Telegram Mini App «Поделись рублём» — клиентская логика.
  * Работает и в Telegram, и в обычном браузере.
+ *
  * Данные — демонстрационные, берутся из Worker podelis-api (Cloudflare KV).
+ * Игровой слой: очки, уровень, серия дней, бейджи, демо-вклады в копилки,
+ * бесплатное участие в розыгрышах, топ города, публичный результат розыгрыша.
+ *
+ * Платёжных интеграций нет: любые «вклады» — демонстрационные.
  */
 
 const API_BASE = (() => {
@@ -14,11 +19,28 @@ if (tg) {
   try { tg.ready(); tg.expand(); } catch (e) { /* не критично для браузера */ }
 }
 
+/* ---------- Локальная сессия ---------- */
+
+function guestId() {
+  let id = localStorage.getItem('podelis_guest');
+  if (!id) {
+    id = 'g' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
+    localStorage.setItem('podelis_guest', id);
+  }
+  return id;
+}
+
+const INIT_DATA = tg && tg.initData ? tg.initData : '';
+
 const state = {
   data: null,
   city: localStorage.getItem('podelis_city') || 'yuzhno-sakhalinsk',
   doneTasks: new Set(JSON.parse(localStorage.getItem('podelis_done') || '[]')),
   joined: new Set(JSON.parse(localStorage.getItem('podelis_joined') || '[]')),
+  profile: null,
+  leaderboard: null,
+  online: false, // работа с игровым API доступна
+  toastTimer: null,
 };
 
 const $ = (sel) => document.querySelector(sel);
@@ -36,6 +58,32 @@ async function api(path) {
   const json = await res.json();
   if (!json.ok) throw new Error(json.error || 'api_error');
   return json;
+}
+
+/** Запрос к игровому API: initData Telegram (если есть) или гостевой id. */
+async function game(path, body) {
+  const res = await fetch(`${API_BASE}${path}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ ...(body || {}), initData: INIT_DATA, guestId: guestId() }),
+  });
+  const json = await res.json().catch(() => ({ ok: false, error: 'bad_json' }));
+  if (!json.ok) throw new Error(json.error || 'api_error');
+  return json;
+}
+
+/* ---------- Уведомления ---------- */
+function toast(text, kind = '') {
+  let el = $('#toast');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'toast';
+    document.body.appendChild(el);
+  }
+  el.className = 'toast show ' + kind;
+  el.textContent = text;
+  clearTimeout(state.toastTimer);
+  state.toastTimer = setTimeout(() => { el.className = 'toast ' + kind; }, 3200);
 }
 
 /* ---------- Вкладки ---------- */
@@ -68,6 +116,7 @@ function renderCityChips() {
       renderPots();
       renderTasks();
       renderGiveaways();
+      renderTop();
     });
   });
 }
@@ -76,7 +125,7 @@ function renderPots() {
   const pots = state.data.pots.filter((p) => p.city === state.city);
   const box = $('#potsList');
   if (!pots.length) {
-    box.innerHTML = '<div class="card-soft dim">В этом городе пока нет открытых копилок. Выберите другой город или предложите свою — раздел «День добрых дел».</div>';
+    box.innerHTML = '<div class="card-soft dim">В этом городе пока нет открытых копилок. Выберите другой город или предложите своё — раздел «День добрых дел».</div>';
     return;
   }
   box.innerHTML = pots.map((pot) => {
@@ -100,8 +149,72 @@ function renderPots() {
         </div>
         <p class="pot-desc muted">${esc(pot.description)}</p>
         ${pot.updates.length ? `<ul class="pot-updates">${pot.updates.map((u) => `<li><b>${esc(u.date)}</b>${esc(u.text)}</li>`).join('')}</ul>` : ''}
+        ${closed ? '' : `
+        <div class="pot-actions">
+          <button class="btn btn-primary" data-contrib="${esc(pot.id)}">💚 Помочь (демо)</button>
+          <button class="btn btn-ghost" data-comment="${esc(pot.id)}">💬 Комментарий</button>
+        </div>
+        <div class="pot-demo-note">Демо-вклад: реальных платежей нет, очки начисляются за участие.</div>
+        <div class="pot-comment-box" id="comment-${esc(pot.id)}" hidden>
+          <textarea class="comment-input" data-comment-input="${esc(pot.id)}" maxlength="500" placeholder="Ваш комментарий к сбору (до 500 символов)"></textarea>
+          <button class="btn btn-primary" data-comment-send="${esc(pot.id)}">Отправить (+15 очков)</button>
+        </div>`}
       </article>`;
   }).join('');
+
+  box.querySelectorAll('[data-contrib]').forEach((btn) => {
+    btn.addEventListener('click', () => openContribute(btn.dataset.contrib));
+  });
+  box.querySelectorAll('[data-comment]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const box2 = $(`#comment-${btn.dataset.comment}`);
+      if (box2) box2.hidden = !box2.hidden;
+    });
+  });
+  box.querySelectorAll('[data-comment-send]').forEach((btn) => {
+    btn.addEventListener('click', () => sendComment(btn.dataset.commentSend));
+  });
+}
+
+async function openContribute(potId) {
+  const pot = state.data.pots.find((p) => p.id === potId);
+  if (!pot) return;
+  const choice = window.prompt(
+    `Демо-вклад в копилку «${pot.title}».\nРеальных платежей нет — это демонстрация.\n\nСколько «рублей» в демо-режиме?`,
+    '500',
+  );
+  if (choice == null) return;
+  const amount = Number(choice);
+  if (![100, 500, 1000].includes(amount)) {
+    toast('Демо-вклады: 100, 500 или 1000 ₽', 'warn');
+    return;
+  }
+  try {
+    const res = await game('/api/game/pot/contribute', { potId, amount });
+    state.profile = res.profile;
+    state.data.pots = state.data.pots.map((p) => (p.id === potId ? res.pot : p));
+    renderPots();
+    renderProfile();
+    toast(`+${res.points} очков · вклад ${fmt(amount)} (демо)`, 'good');
+    if (res.badges && res.badges.length) toast(`Новый бейдж: ${res.badges.map((b) => b.id).join(', ')}`, 'gold');
+  } catch (err) {
+    toast(`Не получилось: ${err.message}`, 'warn');
+  }
+}
+
+async function sendComment(potId) {
+  const input = $(`[data-comment-input="${potId}"]`);
+  const text = input ? input.value.trim() : '';
+  if (text.length < 3) { toast('Комментарий слишком короткий', 'warn'); return; }
+  try {
+    const res = await game('/api/game/pot/comment', { potId, text });
+    state.profile = res.profile;
+    input.value = '';
+    toast(`Комментарий опубликован · +${res.points} очков`, 'good');
+    renderProfile();
+  } catch (err) {
+    toast(`Не получилось: ${err.message}`, 'warn');
+  }
 }
 
 /* ---------- Задания ---------- */
@@ -115,7 +228,7 @@ function renderTasks() {
   box.innerHTML = tasks.map((t) => {
     const done = state.doneTasks.has(t.id);
     return `
-      <article class="card task">
+      <article class="card task" data-task-card="${t.id}">
         <div class="task-points num">+${t.points}</div>
         <div style="flex:1">
           <h3>${esc(t.title)}</h3>
@@ -128,15 +241,45 @@ function renderTasks() {
       </article>`;
   }).join('');
   box.querySelectorAll('[data-task]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const id = btn.dataset.task;
-      if (state.doneTasks.has(id)) state.doneTasks.delete(id);
-      else state.doneTasks.add(id);
-      localStorage.setItem('podelis_done', JSON.stringify([...state.doneTasks]));
-      renderTasks();
-      renderProfile();
-    });
+    btn.addEventListener('click', () => markTask(btn.dataset.task));
   });
+}
+
+async function markTask(taskId) {
+  if (state.doneTasks.has(taskId)) {
+    toast('Задание уже отмечено сегодня. Повторно очки не начисляются.', 'warn');
+    return;
+  }
+  const card = $(`[data-task-card="${taskId}"]`);
+  try {
+    const res = await game('/api/game/task/done', { taskId });
+    if (res.already) {
+      toast('Сегодня это задание уже отмечено', 'warn');
+      return;
+    }
+    state.doneTasks.add(taskId);
+    localStorage.setItem('podelis_done', JSON.stringify([...state.doneTasks]));
+    state.profile = res.profile;
+    animatePoints(card, res.points);
+    toast(`+${res.points} очков · серия ${res.streak} дн.`, 'good');
+    if (res.badges && res.badges.length) {
+      setTimeout(() => toast(`Новый бейдж: ${res.badges.map((b) => b.id).join(', ')}`, 'gold'), 900);
+    }
+    renderProfile();
+  } catch (err) {
+    toast(`Не получилось: ${err.message}`, 'warn');
+  }
+}
+
+/** Анимация начисления очков. */
+function animatePoints(card, points) {
+  if (!card) return;
+  const fly = document.createElement('div');
+  fly.className = 'points-fly';
+  fly.textContent = `+${points}`;
+  card.appendChild(fly);
+  card.classList.add('task-flash');
+  setTimeout(() => { fly.remove(); card.classList.remove('task-flash'); }, 1400);
 }
 
 /* ---------- Розыгрыши ---------- */
@@ -150,8 +293,9 @@ function renderGiveaways() {
   box.innerHTML = list.map((g) => {
     const joined = state.joined.has(g.id);
     const open = g.status === 'open';
+    const res = g.result;
     return `
-      <article class="card gw">
+      <article class="card gw" id="gw-${esc(g.id)}">
         <div class="pot-top">
           <div>
             <h3>${esc(g.title)}</h3>
@@ -166,21 +310,86 @@ function renderGiveaways() {
           <span>Участие: <b>бесплатно</b></span>
         </div>
         <ul class="gw-rules">${g.rules.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>
-        <button class="btn ${open ? 'btn-primary' : 'btn-ghost'} gw-btn" data-gw="${g.id}" ${open ? '' : 'disabled'}>
-          ${open ? (joined ? 'Билет получен ✓' : 'Участвовать бесплатно') : 'Розыгрыш завершён'}
+        ${res ? `
+        <div class="gw-result">
+          <div class="gw-result-title">🏆 Победитель: <b>${esc(res.winner_name)}</b></div>
+          <div class="gw-result-line">Публичный seed: <code>${esc(res.seed)}</code></div>
+          <div class="gw-result-line">Дата розыгрыша: ${esc(res.draw_date)} · участников в списке: ${res.participants}</div>
+          ${g.verification ? `<div class="gw-result-line ${g.verification.ok ? 'ok' : 'bad'}">Проверка: ${g.verification.ok ? 'результат сходится с пересчётом по seed ✓' : 'не сходится ✗'}</div>` : ''}
+        </div>` : ''}
+        <button class="btn ${open ? 'btn-primary' : 'btn-ghost'} gw-btn" data-gw="${esc(g.id)}" ${open ? '' : 'disabled'}>
+          ${open ? (joined ? 'Билет получен ✓' : 'Участвовать (бесплатно)') : 'Розыгрыш завершён'}
         </button>
       </article>`;
   }).join('');
   box.querySelectorAll('[data-gw]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const id = btn.dataset.gw;
-      if (state.joined.has(id)) return;
-      state.joined.add(id);
-      localStorage.setItem('podelis_joined', JSON.stringify([...state.joined]));
-      renderGiveaways();
-      renderProfile();
-    });
+    btn.addEventListener('click', () => joinGiveaway(btn.dataset.gw));
   });
+}
+
+async function joinGiveaway(gwId) {
+  if (state.joined.has(gwId)) { toast('Билет уже получен', 'warn'); return; }
+  try {
+    const res = await game('/api/game/giveaway/join', { giveawayId: gwId });
+    if (res.already) { toast('Билет уже получен', 'warn'); return; }
+    state.joined.add(gwId);
+    localStorage.setItem('podelis_joined', JSON.stringify([...state.joined]));
+    state.profile = res.profile;
+    mergeGiveaway(res.giveaway);
+    toast(`Билет получен · +${res.points} очков`, 'good');
+    renderGiveaways();
+    renderProfile();
+  } catch (err) {
+    toast(`Не получилось: ${err.message}`, 'warn');
+  }
+}
+
+function mergeGiveaway(gw) {
+  if (!gw) return;
+  const i = state.data.giveaways.findIndex((g) => g.id === gw.id);
+  if (i >= 0) state.data.giveaways[i] = { ...state.data.giveaways[i], ...gw };
+}
+
+/* ---------- Топ ---------- */
+function renderTop() {
+  const box = $('#topList');
+  if (!state.leaderboard) {
+    box.innerHTML = '<div class="loader">Загружаем топ…</div>';
+    return;
+  }
+  const lb = state.leaderboard;
+  const rows = lb.rows.length
+    ? lb.rows.map((r, i) => `
+      <div class="top-row${r.id === (state.profile && state.profile.id) ? ' me' : ''}">
+        <span class="top-rank num">${i + 1}</span>
+        <span class="top-name">${esc(r.name)}</span>
+        <span class="top-city">${esc(cityName(r.city))}</span>
+        <span class="top-points num">${r.points}</span>
+      </div>`).join('')
+    : '<div class="card-soft dim">Пока никто не набрал очки. Отметьте задание — и вы в топе.</div>';
+
+  const cities = lb.cities.map((c, i) => `
+    <div class="top-row city">
+      <span class="top-rank num">${i + 1}</span>
+      <span class="top-name">${esc(c.name)}</span>
+      <span class="top-city">${c.players} чел.</span>
+      <span class="top-points num">${c.points}</span>
+    </div>`).join('');
+
+  box.innerHTML = `
+    <div class="card" style="margin-bottom:14px">
+      <h3 style="margin-bottom:8px">Топ моего города</h3>
+      ${rows}
+    </div>
+    <div class="card" style="margin-bottom:14px">
+      <h3 style="margin-bottom:8px">Топ городов Сахалина</h3>
+      ${cities || '<div class="card-soft dim">Пока нет данных.</div>'}
+    </div>`;
+}
+
+function cityName(id) {
+  const c = state.data && state.data.cities.find((x) => x.id === id);
+  return c ? c.name : '';
 }
 
 /* ---------- Отчётность ---------- */
@@ -206,22 +415,46 @@ function renderReport() {
 /* ---------- Профиль ---------- */
 function renderProfile() {
   const city = state.data.cities.find((c) => c.id === state.city) || state.data.cities[0];
-  const name = tg && tg.initDataUnsafe && tg.initDataUnsafe.user
+  const p = state.profile;
+  const name = p && p.name ? p.name : (tg && tg.initDataUnsafe && tg.initDataUnsafe.user
     ? [tg.initDataUnsafe.user.first_name, tg.initDataUnsafe.user.last_name].filter(Boolean).join(' ')
-    : 'Демо-участник';
+    : 'Демо-участник');
   $('#profileName').textContent = name;
   $('#profileCity').textContent = `${city.name}, ${city.region}`;
   $('#avatar').textContent = (name || 'Д').trim().charAt(0).toUpperCase();
 
-  const pts = state.data.tasks.filter((t) => state.doneTasks.has(t.id)).reduce((s, t) => s + t.points, 0);
-  const activePots = state.data.pots.filter((p) => p.city === state.city && p.status === 'active').length;
-  $('#statRow').innerHTML = `
-    <div class="card stat"><b class="num">${state.doneTasks.size}</b><span>заданий</span></div>
-    <div class="card stat"><b class="num">${pts}</b><span>баллов</span></div>
-    <div class="card stat"><b class="num">${state.joined.size}</b><span>розыгрышей</span></div>
-    <div class="card stat"><b class="num">${activePots}</b><span>копилок</span></div>
-    <div class="card stat"><b class="num">${city.participants}</b><span>в городе</span></div>
-    <div class="card stat"><b class="num">${state.data.giveaways.filter((g) => g.city === state.city).length}</b><span>розыгрышей</span></div>`;
+  if (p) {
+    $('#levelBadge').textContent = `Уровень ${p.level.level} · ${p.level.title}`;
+    $('#levelProgress').style.width = p.level.progress + '%';
+    $('#levelNext').textContent = p.level.next
+      ? `До уровня ${p.level.level + 1}: ${p.level.toNext} очков`
+      : 'Максимальный уровень';
+    $('#profileStats').innerHTML = `
+      <div class="card stat"><b class="num">${p.points}</b><span>очков</span></div>
+      <div class="card stat"><b class="num">${p.streak}</b><span>дней подряд</span></div>
+      <div class="card stat"><b class="num">${p.tasks_done}</b><span>заданий</span></div>
+      <div class="card stat"><b class="num">${p.contributions}</b><span>вкладов (демо)</span></div>
+      <div class="card stat"><b class="num">${p.giveaways}</b><span>розыгрышей</span></div>
+      <div class="card stat"><b class="num">${p.badges.length}</b><span>бейджей</span></div>`;
+    $('#badgeList').innerHTML = p.badges.length
+      ? p.badges.map((b) => `
+        <div class="badge-card">
+          <div class="badge-emoji">${esc(b.emoji)}</div>
+          <div>
+            <div class="badge-title">${esc(b.title)}</div>
+            <div class="badge-desc">${esc(b.desc)}</div>
+          </div>
+        </div>`).join('')
+      : '<div class="card-soft dim">Бейджей пока нет — отметьте первое задание.</div>';
+    $('#sessionNote').textContent = p.tg_id
+      ? `Профиль связан с Telegram ID ${p.tg_id}.`
+      : 'Гостевой режим: профиль без привязки к Telegram (локальный идентификатор).';
+  } else {
+    $('#levelBadge').textContent = 'Игровой профиль недоступен';
+    $('#profileStats').innerHTML = '';
+    $('#badgeList').innerHTML = '<div class="card-soft dim">Нет связи с игровым API — показываем демо-режим без накопления очков.</div>';
+    $('#sessionNote').textContent = 'Нет связи с игровым API.';
+  }
 
   $('#citySelect').innerHTML = state.data.cities.map((c) =>
     `<option value="${c.id}"${c.id === state.city ? ' selected' : ''}>${esc(c.name)}</option>`).join('');
@@ -253,7 +486,45 @@ async function boot() {
     $('#headSub').textContent = 'Нет связи с демо-API';
     $('#potsList').innerHTML = `<div class="error-box">Не удалось загрузить данные: ${esc(err.message)}. Проверьте адрес API: ${esc(API_BASE)}</div>`;
     ['#tasksList', '#gwList'].forEach((s) => { $(s).innerHTML = ''; });
+    return;
   }
+
+  // Игровой слой: профиль, топ, публичные результаты розыгрышей.
+  try {
+    const session = await game('/api/game/session', { city: state.city });
+    state.profile = session.profile;
+    state.online = true;
+    if (session.profile && session.profile.today_tasks) {
+      session.profile.today_tasks.forEach((t) => state.doneTasks.add(t));
+      localStorage.setItem('podelis_done', JSON.stringify([...state.doneTasks]));
+    }
+    renderTasks();
+    renderProfile();
+  } catch (err) {
+    state.online = false;
+    renderProfile();
+    $('#sessionNote').textContent = `Игровой API недоступен: ${err.message}`;
+  }
+
+  try {
+    const lb = await api('/api/game/leaderboard?city=' + encodeURIComponent(state.city));
+    state.leaderboard = lb;
+    renderTop();
+  } catch (err) {
+    $('#topList').innerHTML = `<div class="error-box">Топ недоступен: ${esc(err.message)}</div>`;
+  }
+
+  // Публичные результаты розыгрышей (уже завершённых).
+  try {
+    const all = await api('/api/giveaways');
+    for (const g of all.giveaways || []) {
+      if (g.status !== 'open') {
+        const r = await api('/api/game/giveaway/result?id=' + encodeURIComponent(g.id));
+        mergeGiveaway(r.giveaway);
+      }
+    }
+    renderGiveaways();
+  } catch (err) { /* не критично */ }
 }
 
 boot();
