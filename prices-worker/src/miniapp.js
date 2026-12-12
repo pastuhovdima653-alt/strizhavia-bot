@@ -1,6 +1,8 @@
 /**
- * Mini App «Календарь цен» — HTML/CSS/JS в стиле Ozon Travel.
- * Работает как обычная страница и как Telegram Mini App (window.Telegram.WebApp).
+ * Mini App «Календарь цен» — HTML/CSS/JS.
+ * Тёмная бирюзовая гамма, крупные числа, итоговый блок по маршруту,
+ * календарь и график на одном экране, без горизонтальной прокрутки на 430 px.
+ * Работает и как обычная страница, и как Telegram Mini App (window.Telegram.WebApp).
  */
 
 const CITIES = [
@@ -11,7 +13,7 @@ const CITIES = [
   ['BUS', 'Батуми'], ['EVN', 'Ереван'], ['GYD', 'Баку'], ['MSQ', 'Минск'], ['KIV', 'Кишинёв'],
   ['IST', 'Стамбул'], ['AYT', 'Анталия'], ['DLM', 'Даламан'], ['GZP', 'Газипаша'],
   ['DXB', 'Дубай'], ['AUH', 'Абу-Даби'], ['SHJ', 'Шарджа'],
-  ['PEK', 'Пекин'], ['PVG', 'Шанхай'], ['CAN', 'Гуанчжоу'], ['SZX', 'Шэньчжэнь'],
+  ['PEK', 'Пекин'], ['PVG', 'Шанхай'], ['CAN', 'Гуанчжэу'], ['SZX', 'Шэньчжэнь'],
   ['HKT', 'Пхукет'], ['BKK', 'Бангкок'], ['CNX', 'Чиангмай'], ['USM', 'Самуи'], ['KBV', 'Краби'],
   ['HAN', 'Ханой'], ['SGN', 'Хошимин'], ['DAD', 'Дананг'], ['CGK', 'Джакарта'], ['DPS', 'Бали'],
   ['KUL', 'Куала-Лумпур'], ['DEL', 'Дели'], ['BOM', 'Мумбаи'], ['GOI', 'Гоа'],
@@ -19,7 +21,6 @@ const CITIES = [
   ['HND', 'Токио'], ['ICN', 'Сеул'], ['HKG', 'Гонконг'], ['SIN', 'Сингапур'],
   ['CMB', 'Коломбо'], ['MLE', 'Мале'], ['PNH', 'Пномпень'], ['VTE', 'Вьентьян'],
 ];
-
 
 // Страны и их главные аэропорты (для поиска и списков направлений).
 const COUNTRIES = [
@@ -58,6 +59,8 @@ const ROUTES = (() => {
   out.push({ o: 'SVO', d: 'UFO', from: 'Москва', to: 'Южно-Сахалинск' });
   out.push({ o: 'HKT', d: 'UFO', from: 'Пхукет', to: 'Южно-Сахалинск' });
   out.push({ o: 'UFO', d: 'HKT', from: 'Южно-Сахалинск', to: 'Пхукет' });
+  out.push({ o: 'UTP', d: 'UFO', from: 'Харьков', to: 'Южно-Сахалинск' });
+  out.push({ o: 'UFO', d: 'UTP', from: 'Южно-Сахалинск', to: 'Харьков' });
   return out;
 })();
 
@@ -75,77 +78,116 @@ export function miniAppHtml(env) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Стриж Авиабилеты — календарь цен</title>
+<title>Стриж Авиабилеты — итог по маршруту</title>
 <style>
   :root{
-    --bg:#f4f5f7; --card:#fff; --ink:#12141a; --muted:#6b7280; --line:#e5e7eb;
-    --green:#1a9d5c; --yellow:#f0a92e; --red:#e0453a; --accent:#1a5cf0;
+    --bg:#06211f; --bg2:#081d24; --card:#0d302e; --card2:#11403c; --ink:#eaf7f5; --muted:#8fb3b0;
+    --line:#1d514d; --teal:#2fd6b6; --teal2:#19b394; --amber:#f5b942; --red:#f4685b; --violet:#8f7cf0;
   }
   *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
-  .wrap{max-width:960px;margin:0 auto;padding:16px 14px 48px}
-  header{display:flex;align-items:center;gap:10px;margin-bottom:14px}
-  .logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#1a5cf0,#38bdf8);display:grid;place-items:center;color:#fff;font-weight:700}
-  h1{font-size:19px;margin:0}
+  html,body{max-width:100%;overflow-x:hidden}
+  body{margin:0;background:radial-gradient(1200px 600px at 80% -10%, #0d4a44 0%, var(--bg) 60%) fixed;background-color:var(--bg);
+       color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  .wrap{max-width:960px;margin:0 auto;padding:14px 12px 56px}
+  header{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+  .logo{width:36px;height:36px;border-radius:11px;background:linear-gradient(135deg,var(--teal),#1f7fd1);display:grid;place-items:center;color:#04201d;font-weight:800;font-size:18px}
+  h1{font-size:19px;margin:0;letter-spacing:.2px}
   .sub{color:var(--muted);font-size:13px}
-  .panel{background:var(--card);border-radius:14px;padding:14px;box-shadow:0 1px 3px rgba(16,24,40,.06);margin-bottom:14px}
+  .mode{margin-left:auto;font-size:11px;padding:4px 10px;border-radius:999px;background:var(--card2);border:1px solid var(--line);color:var(--muted)}
+  .mode.tg{background:rgba(47,214,182,.14);border-color:var(--teal2);color:var(--teal)}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+  .panel h2{margin:0 0 10px;font-size:16px;display:flex;align-items:center;gap:8px}
   .row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+  .row>div{flex:1 1 150px;min-width:0}
   label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
-  select,input,button{font:inherit;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
-  select{min-width:150px}
-  button.primary{background:var(--accent);border-color:var(--accent);color:#fff;cursor:pointer}
-  button.primary:hover{filter:brightness(1.06)}
+  select,input,button{font:inherit;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:#082724;color:var(--ink);max-width:100%}
+  select{width:100%}
+  button{color:var(--ink);cursor:pointer}
+  button.primary{background:linear-gradient(135deg,var(--teal),var(--teal2));border-color:transparent;color:#04201d;font-weight:700}
+  button.primary:hover{filter:brightness(1.08)}
   .quick{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-  .quick button{padding:6px 10px;border-radius:999px;font-size:13px;background:#eef2ff;border-color:#dbe4ff;color:#1a3fa8}
-  .badge{display:inline-block;font-size:12px;padding:3px 9px;border-radius:999px;background:#eef2ff;color:#1a3fa8}
-  .badge.warn{background:#fff4e5;color:#9a5b00}
-  .badge.ok{background:#e7f7ef;color:#126b42}
-  .months{display:flex;flex-direction:column;gap:14px}
-  .month{background:var(--card);border-radius:14px;padding:12px;box-shadow:0 1px 3px rgba(16,24,40,.06)}
-  .month h2{margin:0 0 10px;font-size:16px}
-  .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
-  .wd{text-align:center;color:var(--muted);font-size:12px;padding-bottom:2px}
-  .cell{position:relative;border-radius:10px;padding:6px 4px;min-height:62px;border:2px solid transparent;text-align:center;cursor:pointer}
-  .cell .d{font-size:12px;color:#333}
-  .cell .p{font-weight:700;font-size:13px;margin-top:2px}
-  .cell .u{font-size:10px;color:var(--muted)}
-  .cell .delta{position:absolute;top:4px;right:5px;font-size:10px;font-weight:700}
-  .cell.down{color:#126b42}.cell.up{color:#b42318}
-  .cell.best{border-color:var(--green);box-shadow:0 0 0 3px rgba(26,157,92,.15)}
-  .cell.empty{background:#fafafa;color:#c9cdd4;cursor:default}
-  .legend{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin-top:10px}
-  .grad{height:10px;width:140px;border-radius:999px;background:linear-gradient(90deg,#2bb673,#f0a92e,#e0453a)}
-  .details{position:sticky;bottom:0;margin-top:14px}
-  .details .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:8px}
-  .kv{background:#f8fafc;border-radius:10px;padding:8px 10px}
-  .kv b{display:block;font-size:15px}
-  .kv span{font-size:12px;color:var(--muted)}
-  .foot{color:var(--muted);font-size:12px;margin-top:16px}
-  .err{color:#b42318;font-size:13px}
+  .quick button{padding:6px 11px;border-radius:999px;font-size:13px;background:#0b3330;border-color:var(--line);color:#bfe6df}
+  .badge{display:inline-block;font-size:12px;padding:4px 10px;border-radius:999px;background:#0b3330;border:1px solid var(--line);color:var(--muted)}
+  .badge.warn{background:rgba(245,185,66,.14);border-color:#8a6a1e;color:var(--amber)}
+  .badge.ok{background:rgba(47,214,182,.14);border-color:var(--teal2);color:var(--teal)}
+  .badge.bad{background:rgba(244,104,91,.14);border-color:#8c3b33;color:var(--red)}
+  .badge.off{opacity:.55}
+
+  /* Итоговый блок */
+  .sumhero{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin-bottom:12px}
+  .sumhero .big{font-size:38px;font-weight:800;line-height:1;color:var(--teal);letter-spacing:-1px}
+  .sumhero .big small{font-size:16px;font-weight:600;color:var(--muted)}
+  .sumhero .cap{font-size:12px;color:var(--muted);margin-top:4px}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+  .kpi{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:9px 11px}
+  .kpi span{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+  .kpi b{font-size:19px;font-weight:800}
+  .kpi b i{font-style:normal;font-size:12px;color:var(--muted);font-weight:600}
+  .segs{margin-top:10px;display:flex;flex-direction:column;gap:6px}
+  .seg{display:flex;gap:10px;align-items:center;background:#0b3330;border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:13px;flex-wrap:wrap}
+  .seg .code{font-weight:800;color:var(--teal);min-width:86px}
+  .seg .when{color:var(--muted);font-size:12px}
+  .seg .money{margin-left:auto;font-weight:800}
+  .why{background:rgba(245,185,66,.1);border:1px solid #7a5f1d;border-radius:12px;padding:10px 12px;margin-top:10px}
+  .why b{color:var(--amber)}
+  .why ul{margin:6px 0 0;padding-left:18px}
+  .why li{margin:3px 0;font-size:13px}
+
+  .months{display:flex;flex-direction:column;gap:12px}
+  .month{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px}
+  .month h3{margin:0 0 8px;font-size:15px;display:flex;align-items:center;gap:8px}
+  .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+  .wd{text-align:center;color:var(--muted);font-size:11px;padding-bottom:2px}
+  .cell{position:relative;border-radius:9px;padding:5px 2px;min-height:56px;border:2px solid transparent;text-align:center;cursor:pointer;overflow:hidden}
+  .cell .d{font-size:11px;color:#cfe9e6}
+  .cell .p{font-weight:800;font-size:12px;margin-top:2px}
+  .cell .u{font-size:9px;color:rgba(0,0,0,.55);font-weight:700}
+  .cell .delta{position:absolute;top:2px;right:3px;font-size:9px;font-weight:800}
+  .cell.down{color:#0c3d2f}.cell.up{color:#7a1c11}
+  .cell.best{border-color:var(--teal);box-shadow:0 0 0 3px rgba(47,214,182,.18)}
+  .cell.empty{background:#0a2826;color:#3d6b67;cursor:default}
+  .bars{display:flex;align-items:flex-end;gap:2px;height:56px;margin:10px 0 4px}
+  .bars .b{flex:1;background:linear-gradient(180deg,var(--teal),var(--teal2));border-radius:3px 3px 0 0;min-height:3px;position:relative}
+  .bars .b span{position:absolute;top:-16px;left:50%;transform:translateX(-50%);font-size:9px;color:var(--muted)}
+  .legend{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted);margin-top:8px;flex-wrap:wrap}
+  .grad{height:9px;width:120px;border-radius:999px;background:linear-gradient(90deg,#2fd6b6,#f5b942,#f4685b)}
+
+  .conn .copt{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:9px 10px;border-radius:12px;border:1px solid var(--line);margin-bottom:8px;background:#0b3330}
+  .conn .cd{font-weight:700;font-size:14px}
+  .conn .cr{font-size:12px;color:var(--muted);flex:1;min-width:170px}
+  .conn .cp{font-weight:800;font-size:15px;color:var(--teal);white-space:nowrap}
+  .hub{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;background:rgba(47,214,182,.14);color:var(--teal);margin-right:6px}
+  .src{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;margin-bottom:7px;background:#0b3330;flex-wrap:wrap}
+  .src .n{font-weight:700;font-size:14px}
+  .src .d{font-size:12px;color:var(--muted);flex:1;min-width:180px}
+  .air{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 10px;border:1px solid var(--line);border-radius:12px;margin-bottom:7px;background:#0b3330}
+  .air a{color:var(--teal);font-weight:700;text-decoration:none;font-size:14px}
+  .air .d{font-size:12px;color:var(--muted);flex:1;min-width:150px}
+  .air .code{font-size:11px;padding:2px 8px;border-radius:999px;background:rgba(143,124,240,.18);color:#b3a6ff}
+
   .searchgrid{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:end}
-  .searchbox{position:relative}
+  .searchbox{position:relative;min-width:0}
   .searchbox input{width:100%}
-  .sugg{position:absolute;z-index:20;left:0;right:0;top:calc(100% + 4px);background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 20px rgba(16,24,40,.14);max-height:280px;overflow:auto;display:none}
+  .sugg{position:absolute;z-index:20;left:0;right:0;top:calc(100% + 4px);background:#0b3330;border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.5);max-height:260px;overflow:auto;display:none}
   .sugg.open{display:block}
-  .sugg button{display:block;width:100%;text-align:left;border:0;border-radius:0;padding:9px 11px;background:#fff;cursor:pointer;border-bottom:1px solid var(--line)}
-  .sugg button:hover{background:#f2f6ff}
+  .sugg button{display:block;width:100%;text-align:left;border:0;border-radius:0;padding:8px 10px;background:#0b3330;color:var(--ink);cursor:pointer;border-bottom:1px solid var(--line)}
+  .sugg button:hover{background:#12423d}
   .sugg .n{font-weight:600}
-  .sugg .m{font-size:12px;color:var(--muted)}
-  .swap{border-radius:12px;padding:10px 12px;font-size:18px;line-height:1;cursor:pointer;background:#eef2ff;border-color:#dbe4ff;color:#1a3fa8}
+  .sugg .m{font-size:11px;color:var(--muted)}
+  .swap{border-radius:12px;padding:10px 12px;font-size:18px;line-height:1;cursor:pointer;background:#0b3330;border-color:var(--line);color:var(--teal)}
   .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-  .chips button{padding:6px 10px;border-radius:999px;font-size:13px;background:#f1f5f9;border-color:#e2e8f0;color:#334155}
+  .chips button{padding:6px 11px;border-radius:999px;font-size:13px;background:#0b3330;border-color:var(--line);color:#bfe6df}
   .placeinfo{font-size:12px;color:var(--muted);margin-top:6px;min-height:16px}
-  .note{margin-top:10px;font-size:13px;color:#9a5b00;background:#fff4e5;border-radius:10px;padding:8px 10px;display:none}
-  .note.on{display:block}
-  .conn{margin-bottom:14px}
-  .conn h2{margin:0 0 4px;font-size:16px}
-  .conn .csub{color:var(--muted);font-size:12px;margin-bottom:10px}
-  .copt{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px;border-radius:12px;border:1px solid var(--line);margin-bottom:8px;background:#fff}
-  .copt .cd{font-weight:600;font-size:14px}
-  .copt .cr{font-size:12px;color:var(--muted);flex:1;min-width:180px}
-  .copt .cp{font-weight:700;font-size:15px;color:#126b42;white-space:nowrap}
-  .hub{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;background:#eef2ff;color:#1a3fa8;margin-right:6px}
-  @media (max-width:640px){.searchgrid{grid-template-columns:1fr;}.swap{justify-self:center}}
+  .foot{color:var(--muted);font-size:12px;margin-top:14px;line-height:1.6}
+  .foot a{color:var(--teal)}
+  .err{color:var(--red);font-size:13px}
+  @media (max-width:520px){
+    .searchgrid{grid-template-columns:1fr}
+    .swap{justify-self:center}
+    .sumhero .big{font-size:32px}
+    .cell{min-height:50px}
+    .kpi b{font-size:17px}
+  }
 </style>
 </head>
 <body>
@@ -153,9 +195,10 @@ export function miniAppHtml(env) {
   <header>
     <div class="logo">С</div>
     <div>
-      <h1>Календарь цен — Стриж Авиабилеты</h1>
-      <div class="sub">Минимальная цена по датам, как в Ozon Travel</div>
+      <h1>Стриж Авиабилеты</h1>
+      <div class="sub">Итог по маршруту: цены, даты, варианты</div>
     </div>
+    <div class="mode" id="mode">режим: браузер</div>
   </header>
 
   <div class="panel">
@@ -176,7 +219,6 @@ export function miniAppHtml(env) {
       </div>
     </div>
     <div class="chips" id="chips"></div>
-    <div class="note" id="noData"></div>
   </div>
 
   <div class="panel">
@@ -185,11 +227,27 @@ export function miniAppHtml(env) {
       <div><label>Куда</label><select id="destination"></select></div>
       <div><label>С</label><input type="date" id="from"></div>
       <div><label>По</label><input type="date" id="to"></div>
+    </div>
+    <div class="row" style="margin-top:10px">
       <div><label>Пересадки</label><select id="transfers">
-        <option value="0">Прямой рейс</option>
-        <option value="1" selected>Любой вариант (с пересадками)</option>
+        <option value="0">Только прямой рейс</option>
+        <option value="1" selected>Любой вариант</option>
       </select></div>
-      <button class="primary" id="refresh">Обновить</button>
+      <div><label>Глубина пересадок</label><select id="maxTransfers">
+        <option value="1">до 1 пересадки</option>
+        <option value="2">до 2 пересадок</option>
+        <option value="3">до 3 пересадок</option>
+      </select></div>
+      <div><label>Макс. пересадка</label><select id="maxLayover">
+        <option value="1">1 день</option>
+        <option value="2">2 дня</option>
+        <option value="3" selected>3 дня</option>
+      </select></div>
+      <div><label>Туда-обратно</label><select id="roundTrip">
+        <option value="0">Только туда</option>
+        <option value="1">Туда и обратно</option>
+      </select></div>
+      <div style="flex:0 0 auto"><button class="primary" id="refresh">Обновить</button></div>
     </div>
     <div class="quick" id="quick"></div>
     <div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
@@ -199,22 +257,50 @@ export function miniAppHtml(env) {
     </div>
   </div>
 
+  <div class="panel" id="summaryPanel">
+    <h2>Итог по маршруту <span class="badge" id="sumRoute"></span></h2>
+    <div class="sumhero">
+      <div>
+        <div class="big" id="sumMin">—</div>
+        <div class="cap">минимальная цена за период</div>
+      </div>
+      <div style="flex:1;min-width:180px">
+        <div class="kpis" id="kpis"></div>
+      </div>
+    </div>
+    <div id="sumBest"></div>
+    <div id="sumWhy"></div>
+    <div id="sumRT"></div>
+    <div style="margin-top:10px;font-size:12px;color:var(--muted)" id="sumMeta"></div>
+  </div>
+
   <div class="months" id="months"></div>
 
   <div class="panel conn" id="conn" style="display:none">
     <h2>С пересадками</h2>
-    <div class="csub">Варианты через хабы: два сегмента, пересадка 1–3 дня, цена — сумма сегментов.</div>
+    <div class="csub" style="color:var(--muted);font-size:12px;margin-bottom:10px">Варианты через хабы: сумма цен сегментов, пересадка — в днях.</div>
     <div id="connList"></div>
   </div>
 
-  <div class="panel details">
-    <div style="font-weight:600" id="dTitle">Выберите дату</div>
-    <div class="grid2" id="dBody"></div>
+  <div class="panel">
+    <h2>Площадки</h2>
+    <div id="srcList"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Проверить у авиакомпании</h2>
+    <div id="airList"></div>
+  </div>
+
+  <div class="panel">
+    <h2 id="dTitle">Выберите дату</h2>
+    <div class="kpis" id="dBody"></div>
   </div>
 
   <div class="foot">
-    Источник цен: Авиакасса (ключ не нужен) — прямые рейсы и варианты с пересадкой через хабы.
+    Цены: UniTicket (через Авиакассу) — реальные предложения по датам, без ключа.
     График в PNG: <a id="png" href="#">скачать</a>.
+    Данные обновляются сборщиком раз в час; «данные устарели» означает, что последний замер старше 6 часов.
   </div>
 </div>
 
@@ -224,13 +310,15 @@ const POPULAR = ${JSON.stringify(POPULAR_PLACES)};
 const COUNTRIES = ${JSON.stringify(COUNTRIES.map(c=>[c[1],c[2]]))};
 const STALE_HOURS = ${staleHours};
 const $ = (s) => document.querySelector(s);
-const fmt = (n) => new Intl.NumberFormat('ru-RU').format(n) + ' ₽';
+const fmt = (n) => (n==null ? '—' : new Intl.NumberFormat('ru-RU').format(n) + ' ₽');
+const dt = (iso) => { try { return new Date(iso).toLocaleString('ru-RU'); } catch (e) { return '—'; } };
+let DATA = { prices: [], combined: [], connections: null, summary: null, sources: [], sources_catalog: [] };
 
 function fillSelects() {
   const o = $('#origin'), d = $('#destination');
   const codes = [...new Set(ROUTES.flatMap(r => [r.o, r.d]))];
   for (const c of codes) {
-    const label = (ROUTES.find(r => r.o === c) || ROUTES.find(r => r.d === c));
+    const label = ROUTES.find(r => r.o === c) || ROUTES.find(r => r.d === c);
     const name = label ? (label.o === c ? label.from : label.to) : c;
     o.insertAdjacentHTML('beforeend', '<option value="' + c + '">' + name + ' (' + c + ')</option>');
     d.insertAdjacentHTML('beforeend', '<option value="' + c + '">' + name + ' (' + c + ')</option>');
@@ -368,7 +456,7 @@ const QUICK = ['UFO', 'SVO', 'KHV', 'IKT', 'VVO', 'AER', 'KGD', 'ALA', 'TAS', 'T
 function quickRoutes() {
   const list = QUICK.map((c) => ROUTES.find((r) => r.o === c && r.d === 'SVO') || ROUTES.find((r) => r.d === c && r.o === 'SVO')).filter(Boolean);
   $('#quick').innerHTML = list.map((r, i) =>
-    '<button data-i="' + i + '">' + r.from + ' → ' + r.to + '</button>').join('');
+    '<button data-i="' + i + '">' + escHtml(r.from) + ' → ' + escHtml(r.to) + '</button>').join('');
   $('#quick').onclick = (e) => {
     const b = e.target.closest('button[data-i]'); if (!b) return;
     const r = list[+b.dataset.i];
@@ -384,17 +472,15 @@ function monthTitle(ym) {
 
 function colorFor(p, min, max) {
   if (p == null) return '';
-  if (max === min) return 'background:#e7f7ef;color:#126b42';
+  if (max === min) return 'background:#2fd6b6;color:#04201d';
   const t = (p - min) / (max - min);
-  // зелёный → жёлтый → красный
   let r, g, b;
-  if (t < .5) { const k = t / .5; r = 43 + (240 - 43) * k; g = 182 + (169 - 182) * k; b = 115 + (46 - 115) * k; }
-  else { const k = (t - .5) / .5; r = 240 + (224 - 240) * k; g = 169 + (69 - 169) * k; b = 46 + (58 - 46) * k; }
-  return 'background:rgb(' + Math.round(r) + ',' + Math.round(g) + ',' + Math.round(b) + ');color:#10141a';
+  if (t < .5) { const k = t / .5; r = 47 + (245 - 47) * k; g = 214 + (185 - 214) * k; b = 182 + (66 - 182) * k; }
+  else { const k = (t - .5) / .5; r = 245 + (244 - 245) * k; g = 185 + (104 - 185) * k; b = 66 + (91 - 66) * k; }
+  return 'background:rgb(' + Math.round(r) + ',' + Math.round(g) + ',' + Math.round(b) + ');color:#04201d';
 }
 
-let DATA = { prices: [], source: '', generated_at: '', stale: false };
-
+// ── Загрузка ──────────────────────────────────────────────────────────────
 async function load() {
   const origin = $('#origin').value, destination = $('#destination').value;
   const from = $('#from').value, to = $('#to').value;
@@ -402,40 +488,90 @@ async function load() {
   $('#status').textContent = 'загрузка…';
   $('#stale').style.display = 'none';
   const transfers = $('#transfers').value;
-  const url = '/api/prices?origin=' + encodeURIComponent(origin) + '&destination=' + encodeURIComponent(destination) +
-    '&from=' + from + '&to=' + to + '&transfers=' + transfers;
+  const maxTransfers = $('#maxTransfers').value;
+  const maxLayover = $('#maxLayover').value;
+  const roundTrip = $('#roundTrip').value;
+  const qs = 'origin=' + encodeURIComponent(origin) + '&destination=' + encodeURIComponent(destination) +
+    '&from=' + from + '&to=' + to + '&transfers=' + transfers +
+    '&max_transfers=' + maxTransfers + '&max_layover=' + maxLayover + '&round_trip=' + roundTrip;
   $('#png').href = '/chart.png?origin=' + origin + '&destination=' + destination + '&from=' + from + '&to=' + to + '&mode=both&transfers=' + transfers;
   try {
-    const resp = await fetch(url, { cache: 'no-store' });
+    const resp = await fetch('/api/prices?' + qs, { cache: 'no-store' });
     const data = await resp.json();
     DATA = data;
     $('#src').textContent = 'источник: ' + (data.source || '—');
     const connN = (data.connections && data.connections.options) ? data.connections.options.length : 0;
     $('#status').textContent = 'цен: ' + (data.prices ? data.prices.length : 0) +
       (connN ? ' · связок: ' + connN : '') +
-      ' · обновлено: ' + (data.generated_at || '—');
+      ' · обновлено: ' + (data.generated_at ? dt(data.generated_at) : '—');
     $('#stale').style.display = data.stale ? 'inline-block' : 'none';
-    const n = (data.prices || []).length;
-    const note = $('#noData');
-    const conn = data.connections || null;
-    if (!n && connN) {
-      note.classList.add('on');
-      note.textContent = 'Прямых рейсов по направлению ' + origin + ' → ' + destination + ' нет — показаны варианты с пересадкой.';
-    } else if (!n) {
-      note.classList.add('on');
-      note.textContent = 'По направлению ' + origin + ' → ' + destination + ' данных пока нет (цены собираются автоматически). '
-        + 'Можно выбрать другое место или вернуться позже.';
-    } else if (transfers === '1' && connN) {
-      note.classList.add('on');
-      note.textContent = 'Режим «Любой вариант»: прямых рейсов ' + n + ' шт., вариантов с пересадкой — ' + connN + '. '
-        + 'В календаре — лучшая цена на дату (прямой или с пересадкой).';
-    } else note.classList.remove('on');
-    renderConnections(conn);
+    renderSummary(data.summary || null);
+    renderConnections(data.connections);
+    renderSources(data);
+    loadAirlines(origin, destination);
     render();
   } catch (e) {
     $('#status').textContent = 'ошибка загрузки';
     $('#status').className = 'badge err';
   }
+}
+
+// ── Итоговый блок ─────────────────────────────────────────────────────────
+function renderSummary(s) {
+  const box = $('#summaryPanel');
+  if (!s) { $('#sumMin').textContent = '—'; $('#kpis').innerHTML = ''; return; }
+  $('#sumRoute').textContent = s.origin + ' → ' + s.destination + ' · ' + s.from + ' — ' + s.to;
+  $('#sumMin').innerHTML = s.min_price != null ? fmt(s.min_price) + ' <small>' + (s.min_price_date || '') + '</small>' : 'нет данных';
+
+  const kpis = [
+    ['Медиана', s.median_price != null ? fmt(s.median_price) : '—'],
+    ['Лучшая дата вылета', s.best_departure_date || '—'],
+    ['Лучшая дата возврата', s.best_return_date || '—'],
+    ['Дат найдено', s.dates_found],
+    ['Прямых / связок', s.direct_dates + ' / ' + s.connection_dates],
+    ['Хабы', (s.hubs_used && s.hubs_used.length) ? s.hubs_used.join(', ') : '—'],
+  ];
+  $('#kpis').innerHTML = kpis.map(([k, v]) => '<div class="kpi"><span>' + k + '</span><b>' + escHtml(String(v)) + '</b></div>').join('');
+
+  // Разбивка лучшего варианта по сегментам.
+  const best = s.best;
+  let bestHtml = '';
+  if (best) {
+    bestHtml = '<div style="font-weight:700;font-size:14px;margin-top:12px">Лучший вариант: ' +
+      fmt(best.price) + ' · ' + best.date + ' → ' + (best.arrival_date || best.date) +
+      (best.transfers ? ' · пересадок: ' + best.transfers + (best.layover_days ? ' (' + best.layover_days + ' дн.)' : '') + (best.hub ? ' · ' + escHtml(best.hub) : '') : ' · прямой рейс') +
+      '</div><div class="segs">';
+    for (const seg of (best.segments || [])) {
+      bestHtml += '<div class="seg"><span class="code">' + escHtml(seg.origin) + ' → ' + escHtml(seg.destination) + '</span>' +
+        '<span class="when">' + escHtml(seg.date) + '</span>' +
+        '<span class="money">' + fmt(seg.price) + '</span></div>';
+    }
+    bestHtml += '</div>';
+  }
+  $('#sumBest').innerHTML = bestHtml;
+
+  // Почему так мало вариантов.
+  const reasons = s.reasons || [];
+  $('#sumWhy').innerHTML = reasons.length
+    ? '<div class="why"><b>Почему так мало вариантов</b><ul>' +
+      reasons.map((r) => '<li>' + escHtml(r.text) + '</li>').join('') + '</ul></div>'
+    : '';
+
+  // Туда-обратно.
+  const rt = s.round_trip;
+  $('#sumRT').innerHTML = rt
+    ? '<div style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px">' +
+      '<div style="font-weight:700;font-size:14px">Туда-обратно: ' + fmt(rt.total) + '</div>' +
+      '<div class="kpis" style="margin-top:8px">' +
+      '<div class="kpi"><span>Туда</span><b>' + escHtml(rt.outbound_date || '—') + ' <i>' + fmt(rt.outbound_price) + '</i></b></div>' +
+      '<div class="kpi"><span>Обратно</span><b>' + escHtml(rt.return_date || '—') + ' <i>' + fmt(rt.return_price) + '</i></b></div>' +
+      '</div></div>'
+    : '';
+
+  $('#sumMeta').innerHTML = 'Обновлено: ' + (s.updated_at ? dt(s.updated_at) : '—') +
+    (s.age_hours != null ? ' (' + s.age_hours + ' ч назад)' : '') +
+    (s.stale ? ' · <span style="color:var(--amber)">данные устарели</span>' : ' · данные свежие') +
+    ' · вариантов: ' + s.total_options;
 }
 
 function renderConnections(conn) {
@@ -445,13 +581,53 @@ function renderConnections(conn) {
   box.style.display = 'block';
   list.innerHTML = opts.map((o) => {
     const seg = (o.segments || []).map((s) => s.origin + '→' + s.destination + ' ' + s.date + ' — ' + fmt(s.price)).join('<br>');
-    return '<div class="copt"><div class="cd">' + o.date + ' → ' + o.arrival_date + '</div>' +
-      '<div class="cr"><span class="hub">' + escHtml(o.hub) + '</span>' + escHtml(o.hub_name || '') +
+    return '<div class="copt"><div class="cd">' + o.date + ' → ' + (o.arrival_date || o.date) + '</div>' +
+      '<div class="cr"><span class="hub">' + escHtml(o.hub || '') + '</span>' + escHtml(o.hub_name || '') +
       (o.layover_days ? ' · пересадка ' + o.layover_days + ' дн.' : '') + '<br>' + seg + '</div>' +
       '<div class="cp">' + fmt(o.price) + '</div></div>';
   }).join('');
 }
 
+function renderSources(data) {
+  const box = $('#srcList');
+  const active = data.sources || [];
+  const catalog = data.sources_catalog || [];
+  const rows = [];
+  for (const a of active) {
+    const cls = a.status === 'ok' ? 'ok' : (a.status === 'disabled' ? 'off' : 'bad');
+    const label = a.status === 'ok' ? 'отвечает' : (a.status === 'empty' ? 'пусто' : (a.status === 'disabled' ? 'отключён' : a.status));
+    rows.push('<div class="src"><span class="n">' + escHtml(a.label || a.id) + '</span>' +
+      '<span class="d">' + escHtml(a.detail || '') + '</span>' +
+      '<span class="badge ' + cls + '">' + label + '</span>' +
+      (a.offers ? '<span class="badge">' + a.offers + ' предл.</span>' : '') + '</div>');
+  }
+  for (const c of catalog) {
+    if (active.some(a => a.id === c.id)) continue;
+    const cls = c.enabled ? 'ok' : 'off';
+    const label = c.enabled ? 'включён' : 'отключён';
+    rows.push('<div class="src"><span class="n">' + escHtml(c.label) + '</span>' +
+      '<span class="d">' + escHtml(c.note) + '</span>' +
+      '<span class="badge ' + cls + '">' + label + ' · ' + escHtml(c.status) + '</span></div>');
+  }
+  box.innerHTML = rows.join('');
+}
+
+async function loadAirlines(origin, destination) {
+  const box = $('#airList');
+  try {
+    const r = await fetch('/api/airlines?origin=' + origin + '&destination=' + destination, { cache: 'no-store' });
+    const d = await r.json();
+    if (!d.airlines || !d.airlines.length) { box.innerHTML = '<div style="color:var(--muted);font-size:13px">Перевозчики по этому направлению не найдены.</div>'; return; }
+    box.innerHTML = '<div style="color:var(--muted);font-size:12px;margin-bottom:8px">' + escHtml(d.route_name) + ' · ' + escHtml(d.note) + '</div>' +
+      d.airlines.map((a) => '<div class="air"><span class="code">' + escHtml(a.code) + '</span>' +
+        '<a href="' + escHtml(a.url) + '" target="_blank" rel="noopener">' + escHtml(a.name) + '</a>' +
+        '<span class="d">официальный сайт перевозчика</span></div>').join('');
+  } catch (e) {
+    box.innerHTML = '<div style="color:var(--muted);font-size:13px">Не удалось загрузить список перевозчиков.</div>';
+  }
+}
+
+// ── Календарь + график на одном экране ───────────────────────────────────
 function render() {
   const wrap = $('#months');
   const useCombined = $('#transfers').value === '1' && (DATA.combined || []).length;
@@ -486,14 +662,23 @@ function render() {
       const delta = p.delta;
       const cls = bestOfMonth && p.date === bestOfMonth.date ? ' best' : '';
       cells += '<div class="cell' + cls + '" style="' + colorFor(p.price, min, max) + '" data-date="' + date + '">' +
-        (delta ? '<span class="delta ' + (delta < 0 ? 'down' : 'up') + '">' + (delta < 0 ? '▼' : '▲') + ' ' + fmt(Math.abs(delta)).replace(' ₽','') + '</span>' : '') +
+        (delta ? '<span class="delta ' + (delta < 0 ? 'down' : 'up') + '">' + (delta < 0 ? '▼' : '▲') + '</span>' : '') +
         '<div class="d">' + day + '</div><div class="p">' + fmt(p.price).replace(' ₽','') + '</div><div class="u">₽</div></div>';
     }
-    return '<div class="month"><h2>' + monthTitle(ym) + '</h2><div class="grid">' +
+    // Мини-график по месяцу: столбики по ценам.
+    let bars = '';
+    const maxH = 46;
+    for (const p of monthPrices) {
+      const h = max && min !== max ? Math.max(3, Math.round((p.price - min) / (max - min) * maxH)) : maxH / 2;
+      bars += '<div class="b" style="height:' + h + 'px"><span>' + dayOf(p.date) + '</span></div>';
+    }
+    return '<div class="month"><h3>' + monthTitle(ym) +
+      (bestOfMonth ? '<span class="badge ok">лучшая: ' + bestOfMonth.date + ' · ' + fmt(bestOfMonth.price) + '</span>' : '') +
+      '</h3><div class="grid">' +
       ['пн','вт','ср','чт','пт','сб','вс'].map(x => '<div class="wd">' + x + '</div>').join('') + cells + '</div>' +
+      (bars ? '<div class="bars">' + bars + '</div>' : '<div style="color:var(--muted);font-size:12px;margin-top:8px">Нет цен за месяц</div>') +
       '<div class="legend"><span>дешевле</span><span class="grad"></span><span>дороже</span>' +
-      (bestOfMonth ? '<span style="margin-left:auto">лучшая дата месяца: ' + bestOfMonth.date + ' — ' + fmt(bestOfMonth.price) + '</span>' : '') +
-      '</div></div>';
+      '<span style="margin-left:auto">значения: ' + monthPrices.length + '</span></div></div>';
   }).join('');
   wrap.onclick = (e) => {
     const c = e.target.closest('.cell[data-date]'); if (!c) return;
@@ -502,23 +687,24 @@ function render() {
   if (best) showDetails(best);
 }
 
+function dayOf(date) { return String(date).slice(8, 10); }
+
 function showDetails(p) {
   if (!p) { $('#dTitle').textContent = 'Выберите дату'; $('#dBody').innerHTML = ''; return; }
   $('#dTitle').textContent = p.date + ' — ' + fmt(p.price);
   const rows = [
     ['Цена', fmt(p.price)],
-    ['Тип', p.transfers ? ('с пересадкой через ' + (p.hub_name || p.hub)) : 'прямой рейс'],
+    ['Тип', p.transfers ? ('с пересадкой' + (p.transfer_count ? ' (пересадок: ' + p.transfer_count + ')' : '') + (p.hub_name ? ' через ' + p.hub_name : '')) : 'прямой рейс'],
     ['Сегменты', (p.segments || []).map(s => s.origin + '→' + s.destination + ' ' + s.date + ' — ' + fmt(s.price)).join('; ') || '—'],
     ['Источник', p.source || '—'],
-    ['Обновлено', p.checked_at ? new Date(p.checked_at).toLocaleString('ru-RU') : '—'],
+    ['Обновлено', p.checked_at ? dt(p.checked_at) : '—'],
     ['Изменение', p.prev_price ? ('было ' + fmt(p.prev_price) + ' → стало ' + fmt(p.price)) : 'первый замер'],
-    ['Замеров в истории', p.history ? p.history.length : 1],
   ];
-  $('#dBody').innerHTML = rows.map(([k, v]) => '<div class="kv"><span>' + k + '</span><b>' + v + '</b></div>').join('');
+  $('#dBody').innerHTML = rows.map(([k, v]) => '<div class="kpi"><span>' + k + '</span><b style="font-size:14px">' + escHtml(String(v)) + '</b></div>').join('');
 }
 
 fillSelects();
-// Параметры ссылки: ?origin=UTP&destination=UUS&from=2027-01-01&to=2027-01-15&transfers=1
+// Параметры ссылки: ?origin=UTP&destination=UUS&from=2027-01-01&to=2027-01-15&transfers=1&max_transfers=1&max_layover=3&round_trip=0
 (function applyQuery() {
   const q = new URLSearchParams(location.search);
   const setSel = (sel, val) => {
@@ -535,6 +721,9 @@ fillSelects();
   if (q.get('from')) $('#from').value = q.get('from');
   if (q.get('to')) $('#to').value = q.get('to');
   if (q.get('transfers')) $('#transfers').value = q.get('transfers');
+  if (q.get('max_transfers')) $('#maxTransfers').value = q.get('max_transfers');
+  if (q.get('max_layover')) $('#maxLayover').value = q.get('max_layover');
+  if (q.get('round_trip')) $('#roundTrip').value = q.get('round_trip');
 })();
 quickRoutes();
 renderChips();
@@ -542,12 +731,45 @@ makeSearch('origin');
 makeSearch('dest');
 $('#swap').onclick = swapDirection;
 $('#refresh').onclick = load;
+['#transfers', '#maxTransfers', '#maxLayover', '#roundTrip', '#from', '#to'].forEach((sel) => {
+  const el = $(sel);
+  if (el) el.addEventListener('change', load);
+});
 load();
-if (window.Telegram && window.Telegram.WebApp) {
-  const tg = window.Telegram.WebApp;
-  tg.ready(); tg.expand();
-  if (tg.MainButton) { tg.MainButton.setText('Обновить цены'); tg.MainButton.onClick(load); }
-}
+
+// Telegram-режим: реальный initData, без data-public=1.
+(function telegramMode() {
+  const tg = window.Telegram && window.Telegram.WebApp;
+  const el = $('#mode');
+  if (tg && tg.initData) {
+    el.className = 'mode tg';
+    el.textContent = 'режим: Telegram · проверка initData…';
+    try { tg.ready(); tg.expand(); } catch (e) {}
+    if (tg.MainButton) {
+      tg.MainButton.setText('Обновить цены');
+      tg.MainButton.onClick(load);
+    }
+    fetch('/api/telegram/verify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ initData: tg.initData }),
+      cache: 'no-store',
+    })
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.ok && d.user) {
+          el.textContent = 'режим: Telegram · ' + (d.user.name || 'пользователь') + (d.user.handle ? ' ' + d.user.handle : '') + ' · initData подтверждён';
+        } else if (d.reason === 'no_bot_token') {
+          el.textContent = 'режим: Telegram · initData получен, серверная проверка отключена (нет токена бота)';
+        } else {
+          el.textContent = 'режим: Telegram · initData не прошёл проверку';
+        }
+      })
+      .catch(() => { el.textContent = 'режим: Telegram · initData получен, сервер недоступен'; });
+  } else {
+    el.textContent = 'режим: браузер (Telegram initData не передан)';
+  }
+})();
 </script>
 </body>
 </html>`;

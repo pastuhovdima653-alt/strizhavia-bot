@@ -14,7 +14,10 @@
  * вебхук ставится только на токен из секрета PRICE_BOT_TOKEN.
  */
 
-import { collectPrices, providerStatus } from './providers.js';
+import { collectPrices, providerStatus, sourcesView } from './providers.js';
+import { buildSummary } from './summary.js';
+import { airlinesFor } from './airlines.js';
+import { verifyInitData, describeUser } from './telegram.js';
 import { miniAppHtml } from './miniapp.js';
 import { buildLayout, layoutToSvg, layoutToPng } from './chart.js';
 import { handlePlacesRoutes } from './places.js';
@@ -93,7 +96,43 @@ export default {
         return json({ routes: await getRoutes(env) });
       }
       if (p === '/api/prices') {
-        return json(await apiPrices(url, env));
+        return json(await routeData(url, env));
+      }
+      if (p === '/api/summary') {
+        const data = await routeData(url, env);
+        return json({
+          ok: true,
+          summary: data.summary,
+          sources: data.sources,
+          sources_catalog: data.sources_catalog,
+          generated_at: data.generated_at,
+        });
+      }
+      if (p === '/api/sources') {
+        return json({ ok: true, sources: sourcesView(env) });
+      }
+      if (p === '/api/telegram/verify') {
+        let initData = url.searchParams.get('initData') || '';
+        if (!initData && request.method === 'POST') {
+          try { initData = (await request.json()).initData || ''; } catch { initData = ''; }
+        }
+        if (!initData) return json({ ok: false, reason: 'no_init_data', telegram: false });
+        const res = await verifyInitData(initData, env.PRICE_BOT_TOKEN || '');
+        const user = describeUser(res.user);
+        return json({
+          ok: !!res.ok,
+          reason: res.reason || null,
+          telegram: !!res.ok,
+          user,
+          auth_date: res.auth_date || null,
+          start_param: res.start_param || null,
+          token_set: !!env.PRICE_BOT_TOKEN,
+        });
+      }
+      if (p === '/api/airlines') {
+        const origin = (url.searchParams.get('origin') || '').toUpperCase();
+        const destination = (url.searchParams.get('destination') || '').toUpperCase();
+        return json({ ok: true, ...airlinesFor(origin, destination) });
       }
       if (p === '/chart.png' || p === '/chart.svg') {
         return chartResponse(url, env, p === '/chart.svg' ? 'svg' : 'png');
@@ -359,8 +398,10 @@ function buildCombined(prices, connections) {
         source: o.source,
         checked_at: connections.checked_at,
         transfers: true,
+        transfer_count: o.transfers || 1,
         hub: o.hub,
         hub_name: o.hub_name,
+        hubs: o.hubs || (o.hub ? [o.hub] : []),
         layover_days: o.layover_days,
         transfer_date: o.transfer_date,
         arrival_date: o.arrival_date,
@@ -371,7 +412,16 @@ function buildCombined(prices, connections) {
   return [...byDate.values()].sort((a, b) => (a.date < b.date ? -1 : 1));
 }
 
-async function apiPrices(url, env) {
+/**
+ * Полные данные по маршруту: цены, связки, объединённый календарь, итоговая сводка.
+ * Параметры:
+ *   origin, destination, from, to
+ *   transfers=1      — «любой вариант» (прямые + пересадки)
+ *   max_transfers=N  — глубина пересадок (1..3)
+ *   max_layover=N    — максимум дней пересадки (1..3)
+ *   round_trip=1     — добавить сводку «туда-обратно»
+ */
+async function routeData(url, env) {
   const origin = (url.searchParams.get('origin') || '').toUpperCase();
   const destination = (url.searchParams.get('destination') || '').toUpperCase();
   const from = url.searchParams.get('from');
@@ -379,6 +429,9 @@ async function apiPrices(url, env) {
   // transfers=0 — только прямые рейсы; transfers=1 — «любой вариант» (прямые + пересадки).
   const transfersParam = url.searchParams.get('transfers');
   const transfers = transfersParam === '1' || transfersParam === 'true';
+  const maxTransfers = Math.min(3, Math.max(0, Number(url.searchParams.get('max_transfers') || 0) || 0));
+  const maxLayover = Math.min(3, Math.max(1, Number(url.searchParams.get('max_layover') || 3) || 3));
+  const roundTrip = url.searchParams.get('round_trip') === '1' || url.searchParams.get('round_trip') === 'true';
   const [defFrom, defTo] = defaultPeriod();
 
   if (!origin || !destination) {
@@ -391,20 +444,25 @@ async function apiPrices(url, env) {
     return { ok: true, generated_at: new Date().toISOString(), source: 'kv', routes: all };
   }
 
-  let prices = await readPrices(env, origin, destination, from || defFrom, to || defTo);
+  const periodFrom = from || defFrom;
+  const periodTo = to || defTo;
+
+  let prices = await readPrices(env, origin, destination, periodFrom, periodTo);
   // Если в KV нет свежих данных — берём цены напрямую у источника (без записи в KV),
   // чтобы поиск по любому месту работал сразу, а не после очередного часового обхода.
   const newestBefore = prices.reduce((a, p) => (a == null || p.checked_at > a.checked_at ? p.checked_at : a), null);
   const isStale = !newestBefore || Date.now() - Date.parse(newestBefore) > STALE_HOURS * 3600e3;
+  let attempts = [];
   if (isStale) {
     try {
-      const live = await collectPrices({ origin, destination, from: from || defFrom, to: to || defTo, env });
+      const live = await collectPrices({ origin, destination, from: periodFrom, to: periodTo, env });
+      attempts = (live && live.attempts) || [];
       if (live && live.source !== 'demo' && live.prices && live.prices.size) {
         const checkedAt = new Date().toISOString();
         const merged = [];
         const byDate = new Map(prices.map((p) => [p.date, p]));
         for (const [date, price] of live.prices) {
-          if (date < (from || defFrom) || date > (to || defTo)) continue;
+          if (date < periodFrom || date > periodTo) continue;
           const prev = byDate.get(date);
           const prevPrice = prev && typeof prev.price === 'number' ? prev.price : null;
           const history = Array.isArray(prev && prev.history) ? prev.history.slice() : [];
@@ -434,13 +492,16 @@ async function apiPrices(url, env) {
   }
 
   // Связки ищем всегда, когда их явно попросили (transfers=1) либо когда прямых цен нет.
+  const depth = transfers ? Math.max(1, maxTransfers) : 0;
   let connections = null;
   if (!prices.length || transfers) {
     try {
       const conn = await collectConnections({
         origin, destination,
-        from: from || defFrom, to: to || defTo,
+        from: periodFrom, to: periodTo,
         env,
+        maxTransfers: depth || 1,
+        maxLayover,
       });
       connections = {
         ok: conn.ok,
@@ -448,27 +509,102 @@ async function apiPrices(url, env) {
         options: conn.options || [],
         checked_at: conn.checked_at,
         errors: conn.errors || [],
+        stats: conn.stats || null,
       };
     } catch (err) {
-      connections = { ok: false, source: 'none', options: [], errors: [String((err && err.message) || err)] };
+      connections = { ok: false, source: 'none', options: [], errors: [String((err && err.message) || err)], stats: null };
     }
   }
 
   // Объединённый список: по каждой дате — самый дешёвый вариант (прямой или с пересадкой).
   const combined = buildCombined(prices, connections);
 
+  // Обратное направление — для сводки «туда-обратно».
+  let reverse = null;
+  if (roundTrip) {
+    try {
+      const revPrices = await pricesWithLiveFallback(env, destination, origin, periodFrom, periodTo);
+      const revBest = revPrices.reduce((a, p) => (a == null || p.price < a.price ? p : a), null);
+      const revMap = revPrices.map((p) => ({ date: p.date, price: p.price }));
+      let revConn = null;
+      if (!revBest) {
+        const conn = await collectConnections({
+          origin: destination, destination: origin,
+          from: periodFrom, to: periodTo, env,
+          maxTransfers: depth || 1, maxLayover,
+        });
+        revConn = conn.options || [];
+      }
+      const pairs = [];
+      for (const p of combined) {
+        for (const r of revMap) {
+          if (r.date < p.date) continue;
+          pairs.push({ outbound_date: p.date, outbound_price: p.price, return_date: r.date, return_price: r.price, total: p.price + r.price });
+        }
+      }
+      if (revConn) {
+        for (const o of revConn) {
+          pairs.push({ outbound_date: o.date, outbound_price: o.price, return_date: o.arrival_date || o.date, return_price: o.price, total: o.price * 2 });
+        }
+      }
+      pairs.sort((a, b) => a.total - b.total);
+      reverse = {
+        best: revBest ? { date: revBest.date, price: revBest.price } : (revConn.length ? { date: revConn[0].date, price: revConn[0].price } : null),
+        prices: revMap,
+        pairs: pairs.slice(0, 5),
+      };
+    } catch (err) {
+      reverse = { best: null, prices: [], pairs: [], error: String((err && err.message) || err) };
+    }
+  }
+
+  // Итоговая сводка — главный ответ приложения.
+  const sourceRows = [];
+  for (const a of attempts) {
+    const detail = a.id === 'demo'
+      ? 'демо-цены скрыты — интерфейс показывает только реальные предложения'
+      : (a.detail || null);
+    sourceRows.push({ id: a.id, label: a.label, status: a.status, offers: a.offers, detail });
+  }
+  if (connections && connections.options && connections.options.length) {
+    sourceRows.push({ id: 'connections', label: 'Связки через хабы', status: 'ok', offers: connections.options.length, detail: null });
+  }
+  if (!sourceRows.length) {
+    sourceRows.push({
+      id: 'kv', label: 'Кеш воркера (KV)',
+      status: prices.length ? 'ok' : 'empty',
+      offers: prices.length,
+      detail: prices.length ? 'данные из последнего обхода сборщика' : 'в кеше пока пусто',
+    });
+  }
+
+  const updatedAt = newest || (connections && connections.checked_at) || null;
+  const staleNow = updatedAt ? (Date.now() - Date.parse(updatedAt) > STALE_HOURS * 3600e3) : true;
+
+  const summary = buildSummary({
+    origin, destination, from: periodFrom, to: periodTo,
+    prices, connections, reverse, sources: sourceRows,
+    updatedAt, stale: staleNow, staleHours: STALE_HOURS,
+  });
+
   return {
     transfers,
+    max_transfers: depth,
+    max_layover: maxLayover,
+    round_trip: roundTrip,
     connections,
     combined,
+    summary,
+    sources: sourceRows,
+    sources_catalog: sourcesView(env),
     ok: true,
     origin,
     destination,
-    from: from || defFrom,
-    to: to || defTo,
+    from: periodFrom,
+    to: periodTo,
     source: sources.join(',') || 'нет данных',
-    generated_at: newest,
-    stale,
+    generated_at: updatedAt,
+    stale: staleNow,
     stale_hours: STALE_HOURS,
     prices,
   };

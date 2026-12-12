@@ -71,5 +71,29 @@ for (const q of ['Patong', 'Pattaya', 'Phuket', 'Bali', 'Samui', 'Sochi', 'Almat
 const empty = await searchPlaces('ыыыыыыы', 'ru', null);
 console.log('пустой запрос незнакомого места: ok=' + empty.ok + ' count=' + empty.results.length);
 
+// Районы и курорты с уточнением: «Сочи, Адлер» → ближайший аэропорт
+const district = await searchPlaces('Сочи, Адлер', 'ru', null);
+const districtOk = district.results[0] && district.results[0].airport && district.results[0].airport.iata === 'AER';
+if (!districtOk) fail++;
+console.log((districtOk ? 'OK  ' : 'FAIL') + ' Сочи, Адлер → ' + (district.results[0] && district.results[0].airport ? district.results[0].airport.iata : '—'));
+
+// У каждого результата есть тип и ближайший аэропорт с расстоянием
+const typed = await searchPlaces('Пхукет', 'ru', null);
+const typedOk = typed.results.length > 0 && typed.results.every((r) => r.type && r.airport && r.airport.iata);
+if (!typedOk) fail++;
+console.log((typedOk ? 'OK  ' : 'FAIL') + ' у результатов есть type и ближайший аэропорт');
+
+// Страна ищется по названию страны
+const country = await searchPlaces('Таиланд', 'ru', null);
+const countryOk = country.results.length > 0 && country.results.every((r) => /Таиланд|Phuket|Bangkok/i.test(r.country + r.name));
+if (!countryOk) fail++;
+console.log((countryOk ? 'OK  ' : 'FAIL') + ' поиск по стране «Таиланд»: ' + country.results.map((r) => r.name + '/' + r.airport.iata).join(', '));
+
+// Обратный поиск: ближайший аэропорт к точке (Ко Самуи)
+const near = await nearestAirport(9.5120, 100.0136);
+const nearOk = near && near.iata === 'USM';
+if (!nearOk) fail++;
+console.log((nearOk ? 'OK  ' : 'FAIL') + ' ближайший аэропорт к Ко Самуи: ' + (near && near.iata));
+
 console.log(fail ? ('\nПРОВАЛЕНО: ' + fail) : '\nВсе проверки пройдены');
 process.exit(fail ? 1 : 0);

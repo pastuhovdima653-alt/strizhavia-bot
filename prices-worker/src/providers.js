@@ -1,36 +1,97 @@
 /**
  * Источники цен для сборщика «Стриж Авиабилеты».
  *
- * Проверено curl-ом (2026-12):
- *  1) Travelpayouts (Aviasales Data API) — РАБОТАЕТ, но ТОЛЬКО с токеном:
- *       GET https://api.travelpayouts.com/v1/prices/calendar?depart_date=2026-12&origin=UFO&destination=SVO&calendar_type=departure_date&currency=RUB&one_way=true&token=...
- *         без токена → HTTP 401 {"error":"Unauthorized"}
- *       GET https://api.travelpayouts.com/aviasales/v3/prices_for_dates?origin=UFO&destination=SVO&departure_at=2026-12-20&one_way=true&currency=RUB&token=...
- *         без токена → HTTP 401
- *  2) Aviasales explore-api (ключ НЕ нужен) — эндпоинт живой, отвечает JSON:
- *       GET https://explore-api.aviasales.com/api/v7/calendar.json?origin_iata=UFO&origin_type=airport&destination_iata=SVO&destination_type=airport&brand=AS&locale=ru_RU&currency=rub&one_way=true&depart_date_from=2026-12-01&depart_date_to=2026-12-31
- *         → HTTP 200 {"prices":[...]}; с нашими запросами массив приходит пустым.
- *  3) Авиакасса (ключ НЕ нужен) — РАБОТАЕТ, реальные цены по датам:
- *       GET https://www.aviakassa.com/api/v4/avia/prices-calendar/date-prices-by-categories
- *           ?calendar_date_start=2027-01-01&calendar_date_end=2027-01-31
- *           &departure_airport_iata_code=UUS&arrival_airport_iata_code=SVO
- *       → 200 {"success":true,"data":{"19947..30806":[{"date":"2027-01-02","price":19947}]}}
- *       Южно-Сахалинск у них = UUS (по UFO пусто).
- *  4) demo — детерминированные значения, метка источника "demo" (видно в Mini App).
- *
- * Порядок: Авиакасса → Travelpayouts (если есть токен) → Aviasales explore-api → demo.
- */
-
-/**
- * КАЛЕНДАРЬ ЦЕН AVIАКАССЫ — работает БЕЗ ключа и без регистрации (проверено 2026-12):
+ * Живой источник — UniTicket: цены отдаёт Авиакасса (ключ не нужен):
  *   GET https://www.aviakassa.com/api/v4/avia/prices-calendar/date-prices-by-categories
  *       ?calendar_date_start=2027-01-01&calendar_date_end=2027-01-31
  *       &departure_airport_iata_code=UUS&arrival_airport_iata_code=SVO
- *   → 200 {"success":true,"data":{"19947..30806":[{"date":"2027-01-02","price":19947}, ...]}}
- * Южно-Сахалинск у Авиакассы обозначен UUS (UFO в их базе пусто).
+ *   → 200 {"success":true,"data":{"19947..30806":[{"date":"2027-01-02","price":19947}]}}
+ * Южно-Сахалинск у Авиакассы = UUS (по UFO пусто).
+ *
+ * Остальные площадки из чужого приложения (Билетоп, Airports.ru, Авиасейлс) в нашем
+ * воркере не используются: аудит показал 0 / 1-из-10 / выборочные ответы.
+ * Они помечены в реестре источников как отключённые, чтобы интерфейс честно
+ * показывал, кто реально отвечает.
+ *
+ * Порядок: UniTicket/Авиакасса → Travelpayouts (если есть токен) → Aviasales explore-api → demo.
  */
-const AK_CALENDAR = 'https://www.aviakassa.com/api/v4/avia/prices-calendar/date-prices-by-categories';
 
+/** Реестр площадок: что отвечает, что отключено и почему. */
+export const SOURCES = [
+  {
+    id: 'uniticket',
+    label: 'UniTicket (через Авиакассу)',
+    vendor: 'UniTicket',
+    weight: 3,
+    enabled: true,
+    status: 'живой',
+    note: 'Реальные цены по датам, 13–15 предложений на маршрут, ключ не нужен.',
+  },
+  {
+    id: 'travelpayouts',
+    label: 'Travelpayouts (Data API)',
+    vendor: 'Travelpayouts',
+    weight: 2,
+    enabled: 'token',
+    status: 'нужен токен',
+    note: 'Без TRAVELPAYOUTS_TOKEN отвечает 401 Unauthorized.',
+  },
+  {
+    id: 'aviasales',
+    label: 'Авиасейлс (explore-api)',
+    vendor: 'Авиасейлс',
+    weight: 0,
+    enabled: false,
+    status: 'не отвечает',
+    note: 'Ответ приходит, но prices: [] — выборочно и почти всегда пусто.',
+  },
+  {
+    id: 'biletop',
+    label: 'Билетоп',
+    vendor: 'Билетоп',
+    weight: 0,
+    enabled: false,
+    status: 'не отвечает',
+    note: '0 предложений в 7 прогонах аудита чужого приложения — отключён.',
+  },
+  {
+    id: 'airports_ru',
+    label: 'Airports.ru',
+    vendor: 'Airports.ru',
+    weight: 0,
+    enabled: false,
+    status: 'почти мёртв',
+    note: '1 ответ из 10 прогонов аудита — отключён.',
+  },
+  {
+    id: 'demo',
+    label: 'Демо-цены',
+    vendor: 'внутренний',
+    weight: 0,
+    enabled: false,
+    status: 'заглушка',
+    note: 'Детерминированные значения, никогда не показываются как реальные цены.',
+  },
+];
+
+export function sourceById(id) {
+  return SOURCES.find((s) => s.id === id) || null;
+}
+
+/** Какие источники реально включаем в текущем заходе. */
+export function activeSources(env) {
+  const token = (env && (env.TRAVELPAYOUTS_TOKEN || env.AVIASALES_TOKEN)) || '';
+  const weak = String((env && env.ENABLE_WEAK_SOURCES) || '') === '1';
+  return SOURCES.filter((s) => {
+    if (s.id === 'travelpayouts') return !!token;
+    if (s.id === 'aviasales') return weak;
+    if (s.id === 'demo') return false;
+    return s.enabled === true;
+  });
+}
+
+/** Авиакасса — календарь цен по датам, без ключа. */
+const AK_CALENDAR = 'https://www.aviakassa.com/api/v4/avia/prices-calendar/date-prices-by-categories';
 const TP_CALENDAR = 'https://api.travelpayouts.com/v1/prices/calendar';
 const TP_DATES = 'https://api.travelpayouts.com/aviasales/v3/prices_for_dates';
 const AS_CALENDAR = 'https://explore-api.aviasales.com/api/v7/calendar.json';
@@ -176,7 +237,7 @@ export async function aviakassaCalendar({ origin, destination, from, to }) {
       calendar_date_start: cFrom,
       calendar_date_end: cTo,
       departure_airport_iata_code: akAirport(origin),
-      arrival_airport_iata_code: akAirport(destination),
+      arrival_airport_iata_code: akAirport(origin === destination ? '' : destination),
       lang: 'ru',
       partner: 'AKV4',
     });
@@ -241,68 +302,118 @@ function demoPrices({ origin, destination, from, to }) {
 
 /**
  * Собирает цены по маршруту за период.
- * @returns {{ok:boolean, source:string, prices:Map<string,number>, note?:string, errors:string[]}}
+ * @returns {{ok:boolean, source:string, prices:Map<string,number>, note?:string,
+ *            errors:string[], attempts:Array<{id:string,label:string,status:string,offers:number,detail?:string}>}}
  */
 export async function collectPrices({ origin, destination, from, to, env }) {
   const errors = [];
+  const attempts = [];
   const token = (env && (env.TRAVELPAYOUTS_TOKEN || env.AVIASALES_TOKEN)) || '';
 
-  // 1) Авиакасса — работает без ключа, отдаёт реальные цены по датам.
+  const push = (id, status, offers, detail) => {
+    const src = sourceById(id);
+    attempts.push({
+      id,
+      label: (src && src.label) || id,
+      vendor: (src && src.vendor) || id,
+      status,
+      offers: offers || 0,
+      detail: detail || undefined,
+    });
+  };
+
+  // 1) UniTicket / Авиакасса — работает без ключа, отдаёт реальные цены по датам.
   try {
     const map = await aviakassaCalendar({ origin, destination, from, to });
     if (map.size) {
-      return { ok: true, source: 'aviakassa', prices: map, errors };
+      push('uniticket', 'ok', map.size);
+      return { ok: true, source: 'uniticket', prices: map, errors, attempts };
     }
-    errors.push('aviakassa/calendar: пустой ответ');
+    push('uniticket', 'empty', 0, 'прямых рейсов по этому направлению нет');
+    errors.push('uniticket/aviakassa: пустой ответ');
   } catch (err) {
-    errors.push(`aviakassa/calendar: ${err && err.message ? err.message : String(err)}`);
+    const msg = err && err.message ? err.message : String(err);
+    push('uniticket', 'error', 0, msg);
+    errors.push(`uniticket/aviakassa: ${msg}`);
   }
 
   if (token) {
-    for (const [name, fn] of [
-      ['travelpayouts/calendar', travelpayoutsCalendar],
-      ['travelpayouts/dates', travelpayoutsDates],
+    for (const [id, name, fn] of [
+      ['travelpayouts', 'travelpayouts/calendar', travelpayoutsCalendar],
+      ['travelpayouts', 'travelpayouts/dates', travelpayoutsDates],
     ]) {
       try {
         const map = await fn({ origin, destination, from, to, token });
         if (map.size) {
-          return { ok: true, source: 'travelpayouts', prices: map, errors };
+          push('travelpayouts', 'ok', map.size, name);
+          return { ok: true, source: 'travelpayouts', prices: map, errors, attempts };
         }
+        push('travelpayouts', 'empty', 0, name);
         errors.push(`${name}: пустой ответ`);
       } catch (err) {
-        errors.push(`${name}: ${err && err.message ? err.message : String(err)}`);
+        const msg = err && err.message ? err.message : String(err);
+        push('travelpayouts', 'error', 0, `${name}: ${msg}`);
+        errors.push(`${name}: ${msg}`);
       }
     }
   } else {
+    push('travelpayouts', 'disabled', 0, 'нет TRAVELPAYOUTS_TOKEN');
     errors.push('нет TRAVELPAYOUTS_TOKEN — источник Travelpayouts пропущен');
   }
 
-  try {
-    const map = await aviasalesExplore({ origin, destination, from, to });
-    if (map.size) {
-      return { ok: true, source: 'aviasales_explore', prices: map, errors };
+  if (String((env && env.ENABLE_WEAK_SOURCES) || '') === '1') {
+    try {
+      const map = await aviasalesExplore({ origin, destination, from, to });
+      if (map.size) {
+        push('aviasales', 'ok', map.size);
+        return { ok: true, source: 'aviasales', prices: map, errors, attempts };
+      }
+      push('aviasales', 'empty', 0, 'prices: []');
+      errors.push('aviasales/explore: пустой ответ (prices: [])');
+    } catch (err) {
+      const msg = err && err.message ? err.message : String(err);
+      push('aviasales', 'error', 0, msg);
+      errors.push(`aviasales/explore: ${msg}`);
     }
-    errors.push('aviasales/explore: пустой ответ (prices: [])');
-  } catch (err) {
-    errors.push(`aviasales/explore: ${err && err.message ? err.message : String(err)}`);
+  } else {
+    push('aviasales', 'disabled', 0, 'отключён после аудита: отвечает пустым списком');
   }
 
+  push('demo', 'fallback', 0, 'подставлены детерминированные демо-цены');
   return {
     ok: false,
     source: 'demo',
     prices: demoPrices({ origin, destination, from, to }),
-    note: 'Демо-цены: реальные источники (Авиакасса, Travelpayouts, Aviasales) не вернули данных по этому маршруту.',
+    note: 'Демо-цены: реальные источники (UniTicket, Travelpayouts, Aviasales) не вернули данных по этому маршруту.',
     errors,
+    attempts,
   };
 }
 
-/** Статус источников для /api/health. */
+/** Статус источников для /api/health и /api/sources. */
 export function providerStatus(env) {
   const token = (env && (env.TRAVELPAYOUTS_TOKEN || env.AVIASALES_TOKEN)) || '';
   return {
-    aviakassa: 'доступен без ключа (реальные цены по датам, Южно-Сахалинск = UUS)',
+    uniticket: 'живой — реальные цены по датам, ключ не нужен (Южно-Сахалинск = UUS)',
     travelpayouts: token ? 'token установлен' : 'нужен TRAVELPAYOUTS_TOKEN',
-    aviasales_explore: 'доступен без ключа (может вернуть пустой prices)',
+    aviasales: 'отключён: отвечает, но prices: [] (аудит — выборочно)',
+    biletop: 'отключён: 0 предложений в 7 прогонах аудита',
+    airports_ru: 'отключён: 1 ответ из 10 прогонов аудита',
     demo: 'всегда доступен, цены помечены как demo',
   };
+}
+
+/** Полный список площадок со статусом — для интерфейса и /api/sources. */
+export function sourcesView(env) {
+  return SOURCES.map((s) => ({
+    id: s.id,
+    label: s.label,
+    vendor: s.vendor,
+    weight: s.weight,
+    status: s.status,
+    note: s.note,
+    enabled: s.id === 'travelpayouts'
+      ? !!(env && (env.TRAVELPAYOUTS_TOKEN || env.AVIASALES_TOKEN))
+      : s.enabled === true,
+  }));
 }
