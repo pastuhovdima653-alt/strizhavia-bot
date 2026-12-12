@@ -1,0 +1,43 @@
+/**
+ * Тест логики пересадок: node scripts/test-connections.mjs
+ * Работает с живым Авиакассой (ключ не нужен) и mock-KV.
+ */
+import { collectConnections } from '../src/connections.js';
+
+function kvMock() {
+  const store = new Map();
+  return {
+    store,
+    async get(key, type) {
+      if (!store.has(key)) return null;
+      const v = store.get(key);
+      return type === 'json' ? JSON.parse(v) : v;
+    },
+    async put(key, value) { store.set(key, value); },
+    async delete(key) { store.delete(key); },
+    async list({ prefix = '' } = {}) {
+      return { keys: [...store.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })) };
+    },
+  };
+}
+
+const env = { PRICES: kvMock() };
+let fail = 0;
+const check = (cond, msg) => { if (!cond) { fail++; console.log('FAIL ' + msg); } else console.log('OK   ' + msg); };
+
+const res = await collectConnections({
+  origin: 'UTP', destination: 'UUS', from: '2027-01-01', to: '2027-01-15', env,
+});
+console.log(JSON.stringify(res.options.slice(0, 5), null, 2));
+console.log('ошибки:', res.errors);
+
+check(res.ok === true, 'найдены варианты с пересадками UTP→UUS');
+check(res.options.length > 0, 'вариантов: ' + res.options.length);
+const first = res.options[0];
+check(!!first && first.segments.length === 2, 'два сегмента');
+check(!!first && first.price === first.segments[0].price + first.segments[1].price, 'цена = сумма сегментов');
+check(!!first && first.layover_days >= 1 && first.layover_days <= 3, 'пересадка 1–3 дня: ' + (first && first.layover_days));
+check(env.PRICES.store.size > 0, 'цены сегментов записаны в KV: ' + env.PRICES.store.size + ' ключей');
+
+console.log(fail ? '\nПРОВАЛЕНО: ' + fail : '\nВсе проверки пройдены');
+process.exit(fail ? 1 : 0);

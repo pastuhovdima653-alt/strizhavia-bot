@@ -42,7 +42,7 @@ const AIRPORT_ALIASES = {
   UUS: 'UUS',
 };
 
-function akAirport(code) {
+export function akAirport(code) {
   const c = String(code || '').toUpperCase();
   return AIRPORT_ALIASES[c] || c;
 }
@@ -168,7 +168,7 @@ async function aviasalesExplore({ origin, destination, from, to }) {
 }
 
 /** Авиакасса: календарь цен по датам, без ключа. */
-async function aviakassaCalendar({ origin, destination, from, to }) {
+export async function aviakassaCalendar({ origin, destination, from, to }) {
   const map = new Map();
   const chunks = monthChunks(from, to);
   for (const [cFrom, cTo] of chunks) {

@@ -18,6 +18,7 @@ import { collectPrices, providerStatus } from './providers.js';
 import { miniAppHtml } from './miniapp.js';
 import { buildLayout, layoutToSvg, layoutToPng } from './chart.js';
 import { handlePlacesRoutes } from './places.js';
+import { collectConnections } from './connections.js';
 
 const API = 'https://api.telegram.org';
 
@@ -388,7 +389,30 @@ async function apiPrices(url, env) {
     prices = [];
     sources.length = 0;
   }
+
+  // Прямых цен нет (или они пустые) — ищем варианты с пересадками.
+  let connections = null;
+  if (!prices.length) {
+    try {
+      const conn = await collectConnections({
+        origin, destination,
+        from: from || defFrom, to: to || defTo,
+        env,
+      });
+      connections = {
+        ok: conn.ok,
+        source: conn.source,
+        options: conn.options || [],
+        checked_at: conn.checked_at,
+        errors: conn.errors || [],
+      };
+    } catch (err) {
+      connections = { ok: false, source: 'none', options: [], errors: [String((err && err.message) || err)] };
+    }
+  }
+
   return {
+    connections,
     ok: true,
     origin,
     destination,

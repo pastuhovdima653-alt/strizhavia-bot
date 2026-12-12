@@ -137,6 +137,14 @@ export function miniAppHtml(env) {
   .placeinfo{font-size:12px;color:var(--muted);margin-top:6px;min-height:16px}
   .note{margin-top:10px;font-size:13px;color:#9a5b00;background:#fff4e5;border-radius:10px;padding:8px 10px;display:none}
   .note.on{display:block}
+  .conn{margin-bottom:14px}
+  .conn h2{margin:0 0 4px;font-size:16px}
+  .conn .csub{color:var(--muted);font-size:12px;margin-bottom:10px}
+  .copt{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px;border-radius:12px;border:1px solid var(--line);margin-bottom:8px;background:#fff}
+  .copt .cd{font-weight:600;font-size:14px}
+  .copt .cr{font-size:12px;color:var(--muted);flex:1;min-width:180px}
+  .copt .cp{font-weight:700;font-size:15px;color:#126b42;white-space:nowrap}
+  .hub{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;background:#eef2ff;color:#1a3fa8;margin-right:6px}
   @media (max-width:640px){.searchgrid{grid-template-columns:1fr;}.swap{justify-self:center}}
 </style>
 </head>
@@ -188,6 +196,12 @@ export function miniAppHtml(env) {
   </div>
 
   <div class="months" id="months"></div>
+
+  <div class="panel conn" id="conn" style="display:none">
+    <h2>С пересадками</h2>
+    <div class="csub">Прямых рейсов нет — подобрали варианты через хабы.</div>
+    <div id="connList"></div>
+  </div>
 
   <div class="panel details">
     <div style="font-weight:600" id="dTitle">Выберите дату</div>
@@ -396,16 +410,34 @@ async function load() {
     $('#stale').style.display = data.stale ? 'inline-block' : 'none';
     const n = (data.prices || []).length;
     const note = $('#noData');
+    const conn = data.connections || null;
     if (!n) {
       note.classList.add('on');
-      note.textContent = 'По направлению ' + origin + ' → ' + destination + ' данных пока нет (цены собираются автоматически). '
-        + 'Можно выбрать другое место или вернуться позже.';
+      note.textContent = (conn && (conn.options || []).length)
+        ? 'Прямых рейсов по направлению ' + origin + ' → ' + destination + ' нет — смотрите варианты с пересадками ниже.'
+        : 'По направлению ' + origin + ' → ' + destination + ' данных пока нет (цены собираются автоматически). '
+          + 'Можно выбрать другое место или вернуться позже.';
     } else note.classList.remove('on');
+    renderConnections(conn);
     render();
   } catch (e) {
     $('#status').textContent = 'ошибка загрузки';
     $('#status').className = 'badge err';
   }
+}
+
+function renderConnections(conn) {
+  const box = $('#conn'), list = $('#connList');
+  const opts = (conn && conn.options) || [];
+  if (!opts.length) { box.style.display = 'none'; list.innerHTML = ''; return; }
+  box.style.display = 'block';
+  list.innerHTML = opts.map((o) => {
+    const seg = (o.segments || []).map((s) => s.origin + '→' + s.destination + ' ' + s.date + ' — ' + fmt(s.price)).join('<br>');
+    return '<div class="copt"><div class="cd">' + o.date + ' → ' + o.arrival_date + '</div>' +
+      '<div class="cr"><span class="hub">' + escHtml(o.hub) + '</span>' + escHtml(o.hub_name || '') +
+      (o.layover_days ? ' · пересадка ' + o.layover_days + ' дн.' : '') + '<br>' + seg + '</div>' +
+      '<div class="cp">' + fmt(o.price) + '</div></div>';
+  }).join('');
 }
 
 function render() {
