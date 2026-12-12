@@ -31,8 +31,25 @@ export function translit(s) {
   return s.toLowerCase().split('').map((ch) => (TR[ch] !== undefined ? TR[ch] : ch)).join('');
 }
 
+
+/** Частые варианты написания названий (опечатки, разговорные формы). */
+const ALIASES = {
+  'тайланд': 'таиланд', 'тайланд ': 'таиланд',
+  'таиланд': 'таиланд', 'паттайя': 'паттайя', 'паттая': 'паттайя', 'патонг': 'патонг',
+  'паттани': 'паттайя', 'пхукет': 'пхукет', 'фиджи': 'фиджи',
+  'кипр': 'кипр', 'кипр ': 'кипр', 'македония': 'северная македония',
+  'чехия': 'чехия', 'черногория': 'черногория',
+  'китай': 'китай', 'китайская народная республика': 'китай',
+  'корея': 'южная корея', 'корея ': 'южная корея', 'республика корея': 'южная корея',
+  'вьетнам': 'вьетнам', 'таиланд,': 'таиланд',
+  'оаэ': 'оаэ', 'эмираты': 'оаэ', 'объединенные арабские эмираты': 'оаэ',
+  'сша': 'сша', 'америка': 'сша', 'соединенные штаты': 'сша',
+  'англия': 'великобритания', 'великобритания': 'великобритания',
+};
+
 export function norm(s) {
-  return String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
+  const raw = String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
+  return ALIASES[raw] || raw;
 }
 
 function distanceKm(lat1, lon1, lat2, lon2) {
@@ -106,6 +123,12 @@ const COUNTRY_HUB = {
   KZ: 'ALA', UZ: 'TAS', KG: 'FRU', TJ: 'DYU', BY: 'MSQ', MD: 'KIV', UA: 'IEV',
   MN: 'UBN', RS: 'BEG', AL: 'TIA', BA: 'SJJ, LC', ME: 'TGD', MK: 'SKP',
   BG: 'SOF', RO: 'OTP', HU: 'BUD', RS2: 'BEG', AM2: 'EVN', MD2: 'KIV',
+  US: 'JFK', MX: 'MEX', CU: 'HAV', BR: 'GRU', CL: 'SCL', PE: 'LIM', CO: 'BOG',
+  ES: 'MAD', PT: 'LIS', FR: 'CDG', DE: 'FRA', IT: 'FCO', GB: 'LHR', NL: 'AMS',
+  GR: 'ATH', SA: 'JED', QA: 'DOH', KW: 'KWI', BH: 'BAH', OM: 'MCT', JO: 'AMM',
+  IR: 'IKA', PK: 'KHI', BD: 'DAC', NP: 'KTM', MA: 'CMN', TN: 'TUN', DZ: 'ALG',
+  PL: 'WAW', CZ: 'PRG', HR: 'SPU', SI: 'LJU', CH: 'ZRH', AT: 'VIE', BE: 'BRU',
+  CA: 'YYZ', AU: 'SYD', NZ: 'AKL', FJ: 'NAN', ZA: 'JNB', KE: 'NBO', TZ: 'DAR',
 };
 
 function countryHub(cc) {
@@ -126,7 +149,10 @@ export function searchDirectory(query, lang = 'ru') {
   // Страна как запрос → главный аэропорт страны.
   for (const [cc, ruName] of Object.entries(CC_RU)) {
     const enName = CC_EN[cc] || cc;
-    if (norm(ruName) === q || norm(enName) === q || norm(enName).startsWith(q)) {
+    const nr = norm(ruName), ne = norm(enName);
+    const hit = nr === q || ne === q
+      || (q.length >= 2 && (nr.startsWith(q) || ne.startsWith(q) || norm(translit(q)) === ne));
+    if (hit) {
       const hub = countryHub(cc);
       if (hub) {
         out.push({
