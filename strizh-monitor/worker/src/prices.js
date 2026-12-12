@@ -1,7 +1,10 @@
 // Клиент источника цен: Worker strizh-prices. Мягкая нагрузка: кеш и один запрос на маршрут+период.
 import { fallbackDirect, fallbackConnections } from './fallback.js';
 
-const BASE = (globalThis.process && globalThis.process.env && globalThis.process.env.PRICES_API_BASE) || 'https://strizh-prices.strizhavia.workers.dev';
+// Адрес источника цен — переменная окружения: переключение на свой сервер одной правкой.
+const BASE = (globalThis.process && globalThis.process.env && globalThis.process.env.STRIZH_BASE_URL)
+  || (globalThis.process && globalThis.process.env && globalThis.process.env.PRICES_API_BASE)
+  || 'https://strizh-prices.strizhavia.workers.dev';
 // Короткий кеш: только защита от повторного запроса того же маршрута в том же
 // периоде в течение нескольких минут. Ключ включает маршрут И период, поэтому
 // смена выбора (город/даты/режим) всегда идёт в источник заново.
