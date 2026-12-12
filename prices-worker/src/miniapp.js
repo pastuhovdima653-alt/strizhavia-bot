@@ -187,7 +187,7 @@ export function miniAppHtml(env) {
       <div><label>По</label><input type="date" id="to"></div>
       <div><label>Пересадки</label><select id="transfers">
         <option value="0">Прямой рейс</option>
-        <option value="1">Любой вариант</option>
+        <option value="1" selected>Любой вариант (с пересадками)</option>
       </select></div>
       <button class="primary" id="refresh">Обновить</button>
     </div>
@@ -203,7 +203,7 @@ export function miniAppHtml(env) {
 
   <div class="panel conn" id="conn" style="display:none">
     <h2>С пересадками</h2>
-    <div class="csub">Прямых рейсов нет — подобрали варианты через хабы.</div>
+    <div class="csub">Варианты через хабы: два сегмента, пересадка 1–3 дня, цена — сумма сегментов.</div>
     <div id="connList"></div>
   </div>
 
@@ -213,7 +213,7 @@ export function miniAppHtml(env) {
   </div>
 
   <div class="foot">
-    Источник цен: Travelpayouts / Aviasales (нужен ключ TRAVELPAYOUTS_TOKEN) — либо демо-режим.
+    Источник цен: Авиакасса (ключ не нужен) — прямые рейсы и варианты с пересадкой через хабы.
     График в PNG: <a id="png" href="#">скачать</a>.
   </div>
 </div>
@@ -418,7 +418,6 @@ async function load() {
     const n = (data.prices || []).length;
     const note = $('#noData');
     const conn = data.connections || null;
-    const connN = (conn && conn.options) ? conn.options.length : 0;
     if (!n && connN) {
       note.classList.add('on');
       note.textContent = 'Прямых рейсов по направлению ' + origin + ' → ' + destination + ' нет — показаны варианты с пересадкой.';
@@ -519,6 +518,24 @@ function showDetails(p) {
 }
 
 fillSelects();
+// Параметры ссылки: ?origin=UTP&destination=UUS&from=2027-01-01&to=2027-01-15&transfers=1
+(function applyQuery() {
+  const q = new URLSearchParams(location.search);
+  const setSel = (sel, val) => {
+    if (!val) return;
+    const el = $(sel);
+    if (!el) return;
+    if (!el.querySelector('option[value="' + val + '"]')) {
+      const o = document.createElement('option'); o.value = val; o.textContent = val; el.appendChild(o);
+    }
+    el.value = val;
+  };
+  setSel('#origin', (q.get('origin') || '').toUpperCase());
+  setSel('#destination', (q.get('destination') || '').toUpperCase());
+  if (q.get('from')) $('#from').value = q.get('from');
+  if (q.get('to')) $('#to').value = q.get('to');
+  if (q.get('transfers')) $('#transfers').value = q.get('transfers');
+})();
 quickRoutes();
 renderChips();
 makeSearch('origin');
