@@ -5,7 +5,7 @@
 import { searchPlaces, nearestAirport } from '../src/places.js';
 
 const CASES = [
-  ['Паттайя', 'HKT'],
+  ['Паттайя', 'UTP'],
   ['Patong', 'HKT'],
   ['Патонг', 'HKT'],
   ['Сочи', 'AER'],
