@@ -203,6 +203,7 @@ export function miniAppHtml(env) {
 <script>
 const ROUTES = ${routes};
 const POPULAR = ${JSON.stringify(POPULAR_PLACES)};
+const COUNTRIES = ${JSON.stringify(COUNTRIES.map(c=>[c[1],c[2]]))};
 const STALE_HOURS = ${staleHours};
 const $ = (s) => document.querySelector(s);
 const fmt = (n) => new Intl.NumberFormat('ru-RU').format(n) + ' ₽';
@@ -218,7 +219,7 @@ function fillSelects() {
   }
   const cg = '<optgroup label="Страны">';
   const seen = new Set(codes);
-  const copt = COUNTRIES.map(([cc, nm, code]) => seen.has(code) ? '' :
+  const copt = COUNTRIES.map(([nm, code]) => seen.has(code) ? '' :
     '<option value="' + code + '">' + nm + ' (' + code + ')</option>').join('');
   if (copt) {
     o.insertAdjacentHTML('beforeend', cg + copt + '</optgroup>');
