@@ -11,7 +11,7 @@ crons = ["*/30 * * * *"]
 # затем добавьте id в .dev.vars.example / секреты окружения.
 [[kv_namespaces]]
 binding = "SUBSCRIPTIONS"
-id = "d45311122ad14b0aa39e6987708ee973"
+id = "b93b42e6c8344582b7569fd415a85e5b"
 
 [vars]
 # Токен Aviasales Data API. Если пусто — используется заглушка с демо-ценами.

@@ -4,7 +4,7 @@ import { initDb, makeKvAdapter } from './state.js';
 import { pollOnce } from './intake.js';
 import { runChecks } from './checker.js';
 import { createSubscription } from './subs.js';
-import { listSubs, getSub, saveSub, deleteSub } from './kv.js';
+import { listSubs, getSub, saveSub, deleteSub, kvGet, kvPut } from './kv.js';
 
 const json = (data, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8' } });
@@ -88,6 +88,16 @@ export class Monitor {
 
     if (p === '/admin/subs' && request.method === 'GET') {
       return json({ ok: true, subs: await listSubs(this.env) });
+    }
+
+    if (p === '/admin/feedback' && request.method === 'GET') {
+      const queue = (await kvGet(this.env, 'feedback:queue')) || [];
+      return json({ ok: true, count: queue.length, feedback: queue });
+    }
+
+    if (p === '/admin/feedback' && request.method === 'DELETE') {
+      await kvPut(this.env, 'feedback:queue', []);
+      return json({ ok: true, cleared: true });
     }
 
     return json({ ok: false, error: 'not found' }, 404);

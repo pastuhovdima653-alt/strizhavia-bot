@@ -87,9 +87,9 @@ export function safeKV(raw, state) {
 /**
  * Проба KV для /api/health.
  *
- * Проверяем именно list() — именно он падает на бесплатном тарифе
- * (дневной лимит операций). Проба кешируется на 10 минут, чтобы
- * частые health-запросы не съедали остаток дневного лимита.
+ * Проверяем через get(), а не list(): на бесплатном тарифе у KV есть
+ * отдельный дневной лимит на list(), и каждый вызов list() его съедает.
+ * Проба кешируется на 10 минут, чтобы частые health-запросы не жгли лимиты.
  */
 let probeCache = { at: 0, ok: false, error: null };
 const PROBE_TTL_MS = 10 * 60 * 1000;
@@ -110,7 +110,7 @@ export async function probeKV(state) {
     return;
   }
   try {
-    await raw.list({ limit: 1 });
+    await raw.get('meta:updated');
     probeCache = { at: Date.now(), ok: true, error: null };
     state.kv = 'ok';
   } catch (err) {

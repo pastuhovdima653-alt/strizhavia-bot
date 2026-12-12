@@ -12,6 +12,13 @@ crons = ["0 * * * *"]
 binding = "PRICES"
 id = "8a5f248bdef94100bf9c6e7999425605"
 
+# Прямой вызов воркера монитора (там живут подписки).
+# Обычный fetch на workers.dev внутри того же аккаунта Cloudflare запрещён
+# (ошибка 1042), поэтому используем service binding.
+[[services]]
+binding = "MONITOR"
+service = "strizh-monitor"
+
 [vars]
 # Токен Travelpayouts Data API. Пусто — работает демо-режим.
 # Надёжнее: npx wrangler secret put TRAVELPAYOUTS_TOKEN

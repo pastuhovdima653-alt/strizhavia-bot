@@ -3,7 +3,7 @@ import { sendMessage, answerCallback } from './telegram.js';
 import { fetchPrices, searchPlaces, resolvePlace, chartUrl } from './prices.js';
 import { diffState, summaryMessage, clampInterval, rub } from './core.js';
 import {
-  getSub, saveSub, deleteSub, subsOfUser, newId, getFs, setFs, clearFs,
+  getSub, saveSub, deleteSub, subsOfUser, newId, getFs, setFs, clearFs, kvPut, kvGet,
 } from './kv.js';
 import { makeSubscription } from './subs.js';
 
@@ -13,6 +13,9 @@ const HELP = `Стриж Монитор Цен — следит за ценам�
 /my — мои подписки и текущие цены
 /check [номер] — проверить подписку сейчас (номер из «Мои подписки»)
 /prices <из> <в> [с] [по] — разовый поиск цен
+/stop — отменить подписку и удалить её
+/delete_my_data — удалить все мои данные
+/feedback <текст> — написать оператору
 /help — эта справка
 
 Подписок может быть сколько угодно — каждая проверяется по своему маршруту и датам.
@@ -58,6 +61,9 @@ export async function handleUpdate(update, env) {
     return 'help';
   }
 
+  if (cmd === '/stop' || cmd === '/unsubscribe') return stopSubs(chatId, env, token);
+  if (cmd === '/delete_my_data') return deleteMyData(chatId, env, token);
+  if (cmd === '/feedback') return feedback(chatId, text, env, token);
   if (cmd === '/watch') return startWatch(chatId, env, token);
   if (cmd === '/my' || cmd === '/list') return listSubs(chatId, env, token);
 
@@ -382,6 +388,50 @@ async function showConfirm(chatId, fs, env, token) {
       ],
     },
   });
+}
+
+/**
+ * /stop — отмена подписок (политика обработки персональных данных обещает эту команду).
+ * Подписки удаляются, а не просто выключаются: после отписки данные не хранятся.
+ */
+async function stopSubs(chatId, env, token) {
+  const subs = await subsOfUser(env, chatId);
+  for (const s of subs) await deleteSub(env, s.id);
+  await clearFs(env, chatId);
+  if (!subs.length) {
+    await sendMessage(token, chatId, 'Активных подписок нет — удалять нечего. Все данные по этому чату уже стёрты.');
+    return 'stop_none';
+  }
+  await sendMessage(token, chatId, `Готово: отменено подписок — ${subs.length}. Данные по ним удалены, уведомления больше не придут.`);
+  return 'stopped';
+}
+
+/** /delete_my_data — полное удаление данных пользователя. */
+async function deleteMyData(chatId, env, token) {
+  const subs = await subsOfUser(env, chatId);
+  for (const s of subs) await deleteSub(env, s.id);
+  await clearFs(env, chatId);
+  await kvPut(env, `del:${chatId}`, new Date().toISOString());
+  await sendMessage(token, chatId, 'Все мои данные удалены: подписки, история проверок и состояние диалога. Новых уведомлений не будет.');
+  return 'deleted';
+}
+
+/**
+ * /feedback — обращение к оператору. Текст складывается в очередь,
+ * оператор читает её через /admin/feedback.
+ */
+async function feedback(chatId, text, env, token) {
+  const body = text.split(/\s+/).slice(1).join(' ').trim();
+  if (!body) {
+    await sendMessage(token, chatId, 'Напишите текст обращения после команды: /feedback Ваш вопрос');
+    return 'feedback_empty';
+  }
+  const list = (await kvGet(env, 'feedback:queue')) || [];
+  list.push({ chat_id: chatId, text: body, at: new Date().toISOString() });
+  while (list.length > 200) list.shift();
+  await kvPut(env, 'feedback:queue', list);
+  await sendMessage(token, chatId, 'Обращение принято. Оператор ответит в этом же чате — обычно в течение трёх рабочих дней.');
+  return 'feedback';
 }
 
 async function listSubs(chatId, env, token) {

@@ -25,6 +25,7 @@ import { collectConnections } from './connections.js';
 import { newKvState, safeKV, probeKV } from './kvguard.js';
 
 const API = 'https://api.telegram.org';
+const MONITOR_API_BASE = 'https://strizh-monitor.strizhavia.workers.dev';
 
 const DEFAULT_ROUTES = [
   { origin: 'UFO', destination: 'SVO' },
@@ -67,7 +68,7 @@ export default {
           headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' },
         });
       }
-      if (p === '/api/health') {
+      if (p === '/api/health' || p === '/health') {
         await probeKV(kvState);
         const updatedAt = env.PRICES ? await env.PRICES.get('meta:updated') : null;
         return json({
@@ -122,6 +123,12 @@ export default {
       }
       if (p === '/api/sources') {
         return json({ ok: true, sources: sourcesView(env) });
+      }
+      if (p === '/api/watch' && request.method === 'POST') {
+        return watch(request, env);
+      }
+      if (p === '/api/watch' && request.method === 'GET') {
+        return json({ ok: true, hint: 'POST initData, origin, destination, from, to' });
       }
       if (p === '/api/telegram/verify') {
         let initData = url.searchParams.get('initData') || '';
@@ -233,6 +240,13 @@ function legacyHistKey(origin, destination, date) {
 }
 
 /** Читает документ маршрута из KV (или null). */
+/**
+ * Старый формат (ключ на дату) проверяем ОДИН раз на аккаунт и запоминаем
+ * результат в KV: на бесплатном тарифе у KV дневной лимит операций list(),
+ * и без этого маркер лимит исчерпывается за часы, а цены падают в «демо».
+ */
+const LEGACY_SCAN_KEY = 'meta:legacy_scanned';
+
 async function readRouteDoc(env, origin, destination) {
   if (!env.PRICES) return null;
   const raw = await env.PRICES.get(routeKey(origin, destination), 'json');
@@ -286,7 +300,10 @@ async function readPrices(env, origin, destination, from, to) {
     }
   } else {
     // Старый формат (ключ на дату) — поддерживаем чтение, чтобы не терять данные.
-    const { keys } = await env.PRICES.list({ prefix: `price:${origin}:${destination}:` });
+    const scanned = await env.PRICES.get(LEGACY_SCAN_KEY);
+    if (scanned) return out;
+    await env.PRICES.put(LEGACY_SCAN_KEY, new Date().toISOString());
+    const { keys } = await env.PRICES.list({ limit: 200 });
     for (const k of keys) {
       const rec = await env.PRICES.get(k.name, 'json');
       if (!rec) continue;
@@ -736,6 +753,43 @@ async function chartResponse(url, env, kind) {
  * это наш собственный бот, созданный через @BotFather.
  * Токен живого бота (@SakhalinTenderDesk2026Bot) сюда не попадает.
  */
+/**
+ * Подписка из Mini App: проверяем подпись initData и передаём заявку монитору,
+ * который владеет подписками ( Durable Object ).
+ */
+async function watch(request, env) {
+  const body = await request.json().catch(() => null);
+  if (!body || !body.initData) {
+    return json({ ok: false, error: 'no_init_data' }, 400);
+  }
+  const payload = JSON.stringify({
+    initData: body.initData,
+    origin: body.origin,
+    destination: body.destination,
+    origin_name: body.origin_name || null,
+    destination_name: body.destination_name || null,
+    from: body.from,
+    to: body.to,
+    mode: body.mode || 'both',
+    max_transfers: body.max_transfers || 1,
+    threshold: body.threshold === undefined ? null : body.threshold,
+  });
+  // Внутри одного аккаунта Cloudflare обычный fetch на workers.dev запрещён (1042),
+  // поэтому обращаемся к монитору через service binding.
+  const req = () => new Request('https://strizh-monitor/api/watch', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: payload,
+  });
+  const res = env.MONITOR
+    ? await env.MONITOR.fetch(req())
+    : await fetch(`${MONITOR_API_BASE}/api/watch`, req());
+  const raw = await res.text().catch(() => '');
+  let data;
+  try { data = JSON.parse(raw); } catch { data = { ok: false, error: 'bad response', status: res.status, body: raw.slice(0, 200) }; }
+  return json(data, res.ok ? 200 : (res.status || 400));
+}
+
 async function webhook(request, env) {
   const secret = request.headers.get('X-Telegram-Bot-Api-Secret-Token');
   if (env.WEBHOOK_SECRET && secret !== env.WEBHOOK_SECRET) {

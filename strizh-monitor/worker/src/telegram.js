@@ -37,3 +37,49 @@ export async function answerCallback(token, callbackId, text) {
 export async function setMyCommands(token, commands) {
   return call(token, 'setMyCommands', { commands, language_code: 'ru' });
 }
+
+/* ── проверка initData Mini App ──────────────────────────────────────── */
+
+function parseInitData(initData) {
+  const out = {};
+  if (!initData || typeof initData !== 'string') return out;
+  for (const part of initData.split('&')) {
+    if (!part) continue;
+    const eq = part.indexOf('=');
+    if (eq < 0) continue;
+    out[decodeURIComponent(part.slice(0, eq))] = decodeURIComponent(part.slice(eq + 1).replace(/\+/g, ' '));
+  }
+  return out;
+}
+
+async function hmacSha256(keyBytes, message) {
+  const cryptoKey = await crypto.subtle.importKey('raw', keyBytes, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('HMAC', cryptoKey, new TextEncoder().encode(message));
+  return new Uint8Array(sig);
+}
+
+function toHex(bytes) {
+  return Array.from(bytes).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * Проверка подписи Telegram initData (Mini App).
+ * Ключ — HMAC от токена бота с ключом "WebAppData".
+ */
+export async function verifyInitData(initData, botToken) {
+  const fields = parseInitData(initData);
+  const hash = fields.hash;
+  if (!hash) return { ok: false, reason: 'no_hash' };
+  if (!botToken) return { ok: false, reason: 'no_bot_token' };
+  const dataCheckString = Object.keys(fields)
+    .filter((k) => k !== 'hash' && k !== 'signature')
+    .sort()
+    .map((k) => `${k}=${fields[k]}`)
+    .join('\n');
+  const secret = await hmacSha256(new TextEncoder().encode('WebAppData'), botToken);
+  const computed = toHex(await hmacSha256(secret, dataCheckString));
+  if (computed !== hash) return { ok: false, reason: 'bad_hash' };
+  let user = null;
+  try { user = fields.user ? JSON.parse(fields.user) : null; } catch { user = null; }
+  return { ok: true, user };
+}

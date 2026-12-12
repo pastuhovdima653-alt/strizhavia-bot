@@ -1,6 +1,7 @@
 // Worker strizh-monitor: маршрутизатор. Всё состояние и логика — в Durable Object «monitor».
 // Приём апдейтов — только long polling getUpdates (webhook для этого токена не используется).
 import { Monitor } from './durable.js';
+import { verifyInitData } from './telegram.js';
 
 export { Monitor };
 
@@ -21,6 +22,35 @@ export default {
     }
 
     if (!env.MONITOR_DO) return json({ ok: false, error: 'no durable object binding' }, 500);
+
+    // Подписка из Mini App: initData подписан ключом бота — это и есть проверка.
+    if (p === '/api/watch' && request.method === 'POST') {
+      const body = await request.json().catch(() => null);
+      if (!body) return json({ ok: false, error: 'bad json' }, 400);
+      const v = await verifyInitData(String(body.initData || ''), env.BOT_TOKEN || '');
+      if (!v.ok || !v.user || !v.user.id) {
+        return json({ ok: false, error: 'not authorized' }, 403);
+      }
+      const payload = {
+        chat_id: String(v.user.id),
+        origin: body.origin,
+        destination: body.destination,
+        origin_name: body.origin_name || null,
+        destination_name: body.destination_name || null,
+        from: body.from,
+        to: body.to,
+        mode: body.mode || 'both',
+        threshold: body.threshold === undefined ? null : body.threshold,
+        max_transfers: body.max_transfers || 1,
+      };
+      const res = await stub(env).fetch(new Request('https://do/admin/subs', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+      }));
+      const data = await res.json().catch(() => ({ ok: false, error: 'bad response' }));
+      return json(data, res.ok ? 200 : 400);
+    }
 
     const secret = url.searchParams.get('secret');
     if (secret && secret === env.ADMIN_SECRET) {
