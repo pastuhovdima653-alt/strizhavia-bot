@@ -146,6 +146,9 @@ details p{color:var(--muted);margin:12px 0 0;max-width:64ch}
 .form label{font-size:14px;font-weight:500}
 .form input[type=text]{font:inherit;font-size:16px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--radius);background:var(--bg);width:100%;min-height:48px}
 .form input[type=text]:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 2px var(--accent-soft)}
+.form select,.form textarea{font:inherit;font-size:16px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--radius);background:var(--bg);width:100%;min-height:48px;color:var(--ink)}
+.form textarea{resize:vertical;line-height:1.5}
+.form select:focus,.form textarea:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 2px var(--accent-soft)}
 .check{display:flex;gap:12px;align-items:flex-start;font-size:14px;color:var(--muted);margin:10px 0 6px}
 .check input{width:20px;height:20px;margin-top:2px;flex:none;accent-color:var(--accent)}
 .form__status{font-size:14px;margin:0;min-height:20px}

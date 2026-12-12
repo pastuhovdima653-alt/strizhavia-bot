@@ -35,6 +35,7 @@
       <a href="#how">Как это работает</a>
       <a href="#sources">Источники</a>
       <a href="#faq">Вопросы</a>
+      <a href="#requests">Заявки</a>
       <a href="#privacy">Данные</a>
     </nav>
     <a class="btn btn--ghost top__btn" href="https://t.me/SakhalinTenderDesk2026Bot" rel="noopener">Открыть бота</a>
@@ -261,6 +262,49 @@
         </label>
         <button class="btn btn--primary" type="submit">Отправить</button>
         <p class="form__status" id="jf-status" role="status" aria-live="polite"></p>
+      </form>
+    </div>
+  </section>
+
+  <!-- ЗАЯВКИ И ОБРАТНАЯ СВЯЗЬ -->
+  <section class="section section--tint" id="requests">
+    <div class="wrap join">
+      <div class="join__text">
+        <h2>Заявки и обратная связь</h2>
+        <p>Напишите, если что-то не работает, предложите новый город или маршрут или подскажите, что улучшить. Каждую заявку мы читаем и отвечаем.</p>
+        <ul class="plain">
+          <li><b>Не работает / ошибка</b> — опишите, что именно сломалось.</li>
+          <li><b>Заявка на город или маршрут</b> — добавим направление, если это возможно.</li>
+          <li><b>Жалоба и предложение</b> — принимаем и по делу, и в целом.</li>
+        </ul>
+        <p class="join__alt">Срочно? Напишите <a href="https://t.me/SakhalinTenderDesk2026Bot" rel="noopener">@SakhalinTenderDesk2026Bot</a> и отправьте команду <code>/feedback</code> — ответ придёт в тот же чат.</p>
+      </div>
+
+      <form class="form" id="request-form" action="/f/request" method="POST">
+        <h3>Оставить заявку</h3>
+        <p class="form__hint">Поля: имя — как к вам обращаться, контакт — Telegram или e-mail, чтобы мы могли ответить. Отправляя форму, вы соглашаетесь с условиями обработки данных ниже.</p>
+        <label for="rf-name">Имя</label>
+        <input id="rf-name" name="name" type="text" autocomplete="name" placeholder="Как к вам обращаться" required>
+        <label for="rf-contact">Telegram или e-mail</label>
+        <input id="rf-contact" name="contact" type="text" autocomplete="email" placeholder="@username или name@example.com" required>
+        <label for="rf-topic">Тип заявки</label>
+        <select id="rf-topic" name="topic">
+          <option value="Не работает / ошибка">Не работает / ошибка</option>
+          <option value="Жалоба">Жалоба</option>
+          <option value="Заявка на город или маршрут">Заявка на город или маршрут</option>
+          <option value="Предложение">Предложение</option>
+          <option value="Другое">Другое</option>
+        </select>
+        <label for="rf-route">Маршрут или город</label>
+        <input id="rf-route" name="route" type="text" placeholder="Например: Патонг → Южно-Сахалинск">
+        <label for="rf-message">Что исправить или добавить</label>
+        <textarea id="rf-message" name="message" rows="5" placeholder="Опишите проблему, пожелание или новый маршрут"></textarea>
+        <label class="check">
+          <input id="rf-consent" name="consent" type="checkbox" required>
+          <span>Согласен на обработку персональных данных, чтобы получить ответ по заявке</span>
+        </label>
+        <button class="btn btn--primary" type="submit">Отправить заявку</button>
+        <p class="form__status" id="rf-status" role="status" aria-live="polite"></p>
       </form>
     </div>
   </section>

@@ -45,6 +45,18 @@ scripts/init_repo.sh  инициализация локального git-реп
 покажет запасной вариант со ссылкой на бота. Чтобы форма заработала на своём хостинге,
 укажите свой обработчик: `window.SPRU_FORM_ENDPOINT = 'https://<ваш-worker>/f/subscribe'` (см. `bot-backend/`).
 
+На лендинге две формы:
+
+| id | action | что это |
+|----|--------|---------|
+| `join-form` | `/f/subscribe` | оставить контакт для подписки на снижение цены |
+| `request-form` | `/f/request` | заявки и обратная связь: ошибка, жалоба, новый город/маршрут, предложение |
+
+Заявки выгружаются экспортом submissions сайта Spru Pages (site id `792c92`) с фильтром
+`form_name=request` — инструкция в `/workspace/files/leonid/zayavki/README.md`.
+Обе формы используют один общий обработчик в `site/app.js`; на Cloudflare Pages (где `/f/` не существует)
+при ошибке показывается запасной вариант со ссылкой на бота.
+
 ## Деплой backend-а (Cloudflare Worker)
 
 `bot-backend/` — пример Worker-а: принимает webhook Telegram, раз в N минут проверяет цены
