@@ -522,7 +522,17 @@ async function chartResponse(url, env, kind) {
   const to = url.searchParams.get('to') || defTo;
   const mode = url.searchParams.get('mode') || 'both';
 
-  const prices = await pricesWithLiveFallback(env, origin, destination, from, to);
+  const transfers = url.searchParams.get('transfers') === '1' || url.searchParams.get('transfers') === 'true';
+  let prices = await pricesWithLiveFallback(env, origin, destination, from, to);
+  if (transfers || !prices.length) {
+    try {
+      const conn = await collectConnections({ origin, destination, from, to, env });
+      const combined = buildCombined(prices, conn);
+      if (combined.length) prices = combined;
+    } catch {
+      /* связки недоступны — показываем прямые */
+    }
+  }
   if (!prices.length) {
     return new Response(kind === 'svg'
       ? '<svg xmlns="http://www.w3.org/2000/svg" width="420" height="80"><rect width="100%" height="100%" fill="#f4f5f7"/><text x="16" y="46" font-size="14" fill="#6b7280">Нет данных. Запустите обновление цен.</text></svg>'

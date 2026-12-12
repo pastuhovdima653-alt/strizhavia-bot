@@ -404,7 +404,7 @@ async function load() {
   const transfers = $('#transfers').value;
   const url = '/api/prices?origin=' + encodeURIComponent(origin) + '&destination=' + encodeURIComponent(destination) +
     '&from=' + from + '&to=' + to + '&transfers=' + transfers;
-  $('#png').href = '/chart.png?origin=' + origin + '&destination=' + destination + '&from=' + from + '&to=' + to + '&mode=both';
+  $('#png').href = '/chart.png?origin=' + origin + '&destination=' + destination + '&from=' + from + '&to=' + to + '&mode=both&transfers=' + transfers;
   try {
     const resp = await fetch(url, { cache: 'no-store' });
     const data = await resp.json();
