@@ -331,11 +331,54 @@ async function refreshAll(env) {
   return results;
 }
 
+/**
+ * Объединяет прямые цены и варианты с пересадками: по каждой дате вылета
+ * оставляем самый дешёвый вариант. Прямой рейс помечается segments.length === 1.
+ */
+function buildCombined(prices, connections) {
+  const byDate = new Map();
+  for (const p of prices || []) {
+    const prev = byDate.get(p.date);
+    if (!prev || p.price < prev.price) {
+      byDate.set(p.date, {
+        date: p.date,
+        price: p.price,
+        source: p.source,
+        checked_at: p.checked_at,
+        transfers: false,
+        segments: [{ origin: p.origin, destination: p.destination, date: p.date, price: p.price }],
+      });
+    }
+  }
+  for (const o of (connections && connections.options) || []) {
+    const prev = byDate.get(o.date);
+    if (!prev || o.price < prev.price) {
+      byDate.set(o.date, {
+        date: o.date,
+        price: o.price,
+        source: o.source,
+        checked_at: connections.checked_at,
+        transfers: true,
+        hub: o.hub,
+        hub_name: o.hub_name,
+        layover_days: o.layover_days,
+        transfer_date: o.transfer_date,
+        arrival_date: o.arrival_date,
+        segments: o.segments,
+      });
+    }
+  }
+  return [...byDate.values()].sort((a, b) => (a.date < b.date ? -1 : 1));
+}
+
 async function apiPrices(url, env) {
   const origin = (url.searchParams.get('origin') || '').toUpperCase();
   const destination = (url.searchParams.get('destination') || '').toUpperCase();
   const from = url.searchParams.get('from');
   const to = url.searchParams.get('to');
+  // transfers=0 — только прямые рейсы; transfers=1 — «любой вариант» (прямые + пересадки).
+  const transfersParam = url.searchParams.get('transfers');
+  const transfers = transfersParam === '1' || transfersParam === 'true';
   const [defFrom, defTo] = defaultPeriod();
 
   if (!origin || !destination) {
@@ -390,9 +433,9 @@ async function apiPrices(url, env) {
     sources.length = 0;
   }
 
-  // Прямых цен нет (или они пустые) — ищем варианты с пересадками.
+  // Связки ищем всегда, когда их явно попросили (transfers=1) либо когда прямых цен нет.
   let connections = null;
-  if (!prices.length) {
+  if (!prices.length || transfers) {
     try {
       const conn = await collectConnections({
         origin, destination,
@@ -411,8 +454,13 @@ async function apiPrices(url, env) {
     }
   }
 
+  // Объединённый список: по каждой дате — самый дешёвый вариант (прямой или с пересадкой).
+  const combined = buildCombined(prices, connections);
+
   return {
+    transfers,
     connections,
+    combined,
     ok: true,
     origin,
     destination,
