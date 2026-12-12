@@ -632,7 +632,9 @@ async function routeData(url, env) {
       ? `связки (${connections.options.length})`
       : 'нет данных'),
     // Честно показываем, откуда цифры: из кеша KV или напрямую у живого источника.
-    data_source: usedLive ? 'live' : 'kv',
+    data_source: (usedLive || (!prices.length && connections && (connections.options || []).length))
+      ? 'live'
+      : 'kv',
     generated_at: updatedAt,
     stale: staleNow,
     stale_hours: STALE_HOURS,
