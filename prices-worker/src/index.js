@@ -17,6 +17,7 @@
 import { collectPrices, providerStatus } from './providers.js';
 import { miniAppHtml } from './miniapp.js';
 import { buildLayout, layoutToSvg, layoutToPng } from './chart.js';
+import { handlePlacesRoutes } from './places.js';
 
 const API = 'https://api.telegram.org';
 
@@ -82,6 +83,9 @@ export default {
         }
         if (env.PRICES) await env.PRICES.put('meta:updated', new Date().toISOString());
         return json({ ok: true, results });
+      }
+      if (p === '/api/places' || p === '/api/place') {
+        return handlePlacesRoutes(request, url, env);
       }
       if (p === '/api/routes') {
         return json({ routes: await getRoutes(env) });
