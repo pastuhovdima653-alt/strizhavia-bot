@@ -20,6 +20,33 @@ const CITIES = [
   ['CMB', 'Коломбо'], ['MLE', 'Мале'], ['PNH', 'Пномпень'], ['VTE', 'Вьентьян'],
 ];
 
+
+// Страны и их главные аэропорты (для поиска и списков направлений).
+const COUNTRIES = [
+  ['RU', 'Россия', 'SVO'], ['KZ', 'Казахстан', 'ALA'], ['UZ', 'Узбекистан', 'TAS'],
+  ['KG', 'Киргизия', 'FRU'], ['GE', 'Грузия', 'TBS'], ['AM', 'Армения', 'EVN'],
+  ['AZ', 'Азербайджан', 'GYD'], ['BY', 'Беларусь', 'MSQ'], ['MD', 'Молдова', 'KIV'],
+  ['TR', 'Турция', 'IST'], ['AE', 'ОАЭ', 'DXB'], ['CN', 'Китай', 'PEK'],
+  ['TH', 'Таиланд', 'BKK'], ['VN', 'Вьетнам', 'HAN'], ['KH', 'Камбоджа', 'PNH'],
+  ['LA', 'Лаос', 'VTE'], ['MM', 'Мьянма', 'RGN'], ['ID', 'Индонезия', 'DPS'],
+  ['MY', 'Малайзия', 'KUL'], ['SG', 'Сингапур', 'SIN'], ['IN', 'Индия', 'DEL'],
+  ['IL', 'Израиль', 'TLV'], ['EG', 'Египет', 'HRG'], ['JP', 'Япония', 'HND'],
+  ['KR', 'Южная Корея', 'ICN'], ['HK', 'Гонконг', 'HKG'], ['MO', 'Макао', 'MFM'],
+  ['LK', 'Шри-Ланка', 'CMB'], ['MV', 'Мальдивы', 'MLE'], ['US', 'США', 'JFK'],
+  ['AE2', 'ОАЭ', 'DXB'], ['CZ', 'Чехия', 'PRG'], ['PL', 'Польша', 'WAW'],
+  ['ES', 'Испания', 'MAD'], ['PT', 'Португалия', 'LIS'], ['FR', 'Франция', 'CDG'],
+  ['DE', 'Германия', 'FRA'], ['IT', 'Италия', 'FCO'], ['GB', 'Великобритания', 'LHR'],
+  ['NL', 'Нидерланды', 'AMS'], ['GR', 'Греция', 'ATH'], ['SA', 'Саудовская Аравия', 'JED'],
+  ['QA', 'Катар', 'DOH'], ['JO', 'Иордания', 'AMM'], ['IR', 'Иран', 'IKA'],
+  ['PK', 'Пакистан', 'KHI'], ['NP', 'Непал', 'KTM'], ['MA', 'Марокко', 'CMN'],
+  ['TN', 'Тунис', 'TUN'], ['DZ', 'Алжир', 'ALG'], ['HR', 'Хорватия', 'SPU'],
+  ['RS', 'Сербия', 'BEG'], ['SI', 'Словения', 'LJU'], ['UA', 'Украина', 'IEV'],
+  ['CH', 'Швейцария', 'ZRH'], ['AT', 'Австрия', 'VIE'], ['BE', 'Бельгия', 'BRU'],
+  ['CA', 'Канада', 'YYZ'], ['AU', 'Австралия', 'SYD'], ['NZ', 'Новая Зеландия', 'AKL'],
+  ['FJ', 'Фиджи', 'NAN'], ['ZA', 'ЮАР', 'JNB'], ['KE', 'Кения', 'NBO'],
+  ['TZ', 'Танзания', 'DAR'], ['KZ2', 'Казахстан', 'NQZ'],
+];
+
 const ROUTES = (() => {
   const out = [];
   for (const [code, name] of CITIES) {
@@ -34,7 +61,7 @@ const ROUTES = (() => {
   return out;
 })();
 
-const POPULAR_PLACES = ['Паттайя', 'Патонг', 'Сочи', 'Калининград', 'Алматы', 'Стамбул', 'Дубай', 'Пхукет', 'Бангкок', 'Токио', 'Сочи, Адлер', 'Ко Самуи'];
+const POPULAR_PLACES = ['Паттайя', 'Патонг', 'Таиланд', 'Сочи', 'Калининград', 'Алматы', 'Казахстан', 'Стамбул', 'Турция', 'Дубай', 'ОАЭ', 'Пхукет', 'Бангкок', 'Китай', 'Токио', 'Япония', 'Сочи, Адлер', 'Ко Самуи', 'Вьетнам', 'Индонезия'];
 
 function esc(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -188,6 +215,14 @@ function fillSelects() {
     const name = label ? (label.o === c ? label.from : label.to) : c;
     o.insertAdjacentHTML('beforeend', '<option value="' + c + '">' + name + ' (' + c + ')</option>');
     d.insertAdjacentHTML('beforeend', '<option value="' + c + '">' + name + ' (' + c + ')</option>');
+  }
+  const cg = '<optgroup label="Страны">';
+  const seen = new Set(codes);
+  const copt = COUNTRIES.map(([cc, nm, code]) => seen.has(code) ? '' :
+    '<option value="' + code + '">' + nm + ' (' + code + ')</option>').join('');
+  if (copt) {
+    o.insertAdjacentHTML('beforeend', cg + copt + '</optgroup>');
+    d.insertAdjacentHTML('beforeend', cg + copt + '</optgroup>');
   }
   o.value = 'UFO'; d.value = 'SVO';
   const today = new Date();
