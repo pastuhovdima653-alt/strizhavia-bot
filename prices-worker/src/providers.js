@@ -253,13 +253,21 @@ async function aviakassaCalendarUncached({ origin, destination, from, to }) {
       lang: 'ru',
       partner: 'AKV4',
     });
-    const resp = await fetch(`${AK_CALENDAR}?${params.toString()}`, {
-      headers: {
-        'Accept': 'application/json',
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
-        'Accept-Language': 'ru-RU,ru;q=0.9',
-      },
-    });
+    // Авиакасса иногда отвечает 5xx (например, 522 от их edge) — делаем одну-две
+    // повторные попытки, чтобы живой источник не мигал «нет данных».
+    let resp = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      resp = await fetch(`${AK_CALENDAR}?${params.toString()}`, {
+        headers: {
+          'Accept': 'application/json',
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+          'Accept-Language': 'ru-RU,ru;q=0.9',
+        },
+      });
+      if (resp.ok) break;
+      if (resp.status < 500 && resp.status !== 429) break;
+      await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
+    }
     if (!resp.ok) {
       const body = await resp.text().catch(() => '');
       throw new Error(`aviakassa/calendar ${resp.status}: ${body.slice(0, 120)}`);
