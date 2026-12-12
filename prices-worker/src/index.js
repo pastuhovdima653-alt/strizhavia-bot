@@ -138,19 +138,44 @@ async function setRoutes(env, routes) {
   await env.PRICES.put('routes', JSON.stringify(routes));
 }
 
-function priceKey(origin, destination, date) {
+/**
+ * Данные храним ОДНИМ ключом на маршрут: `route:ORIGIN:DEST`.
+ * Раньше был ключ на каждую дату (плюс отдельный на историю) — при 8 маршрутах
+ * и 45 датах это ~700 записей за один обход, и дневной лимит KV (1000 put/сутки)
+ * исчерпывался за несколько часов. Теперь один обход = 1 запись на маршрут.
+ */
+function routeKey(origin, destination) {
+  return `route:${origin}:${destination}`;
+}
+function legacyPriceKey(origin, destination, date) {
   return `price:${origin}:${destination}:${date}`;
 }
-function histKey(origin, destination, date) {
+function legacyHistKey(origin, destination, date) {
   return `hist:${origin}:${destination}:${date}`;
 }
 
-/** Текущее значение + предыдущее + история последних замеров. */
+/** Читает документ маршрута из KV (или null). */
+async function readRouteDoc(env, origin, destination) {
+  if (!env.PRICES) return null;
+  const raw = await env.PRICES.get(routeKey(origin, destination), 'json');
+  if (raw && raw.prices && typeof raw.prices === 'object') return raw;
+  return null;
+}
+
+/** Текущее значение + предыдущее + история последних замеров, всё в одном документе. */
 async function savePrice(env, origin, destination, date, price, source, checkedAt) {
   if (!env.PRICES) return null;
-  const prevRaw = await env.PRICES.get(priceKey(origin, destination, date), 'json');
-  const prevPrice = prevRaw && typeof prevRaw.price === 'number' ? prevRaw.price : null;
-  const record = {
+  const doc = (await readRouteDoc(env, origin, destination)) || {
+    origin,
+    destination,
+    prices: {},
+  };
+  const prev = doc.prices[date];
+  const prevPrice = prev && typeof prev.price === 'number' ? prev.price : null;
+  const history = Array.isArray(prev && prev.history) ? prev.history.slice() : [];
+  history.push({ price, checked_at: checkedAt });
+  while (history.length > 12) history.shift();
+  doc.prices[date] = {
     origin,
     destination,
     date,
@@ -159,28 +184,39 @@ async function savePrice(env, origin, destination, date, price, source, checkedA
     delta: prevPrice == null ? null : price - prevPrice,
     source,
     checked_at: checkedAt,
+    history,
   };
-  await env.PRICES.put(priceKey(origin, destination, date), JSON.stringify(record));
+  doc.updated_at = checkedAt;
+  return doc.prices[date];
+}
 
-  const histRaw = await env.PRICES.get(histKey(origin, destination, date), 'json');
-  const hist = Array.isArray(histRaw) ? histRaw : [];
-  hist.push({ price, checked_at: checkedAt });
-  while (hist.length > 12) hist.shift();
-  await env.PRICES.put(histKey(origin, destination, date), JSON.stringify(hist));
-  return record;
+/** Сохраняет документ маршрута целиком: ОДИН put на маршрут. */
+async function saveRouteDoc(env, origin, destination, doc) {
+  if (!env.PRICES) return;
+  await env.PRICES.put(routeKey(origin, destination), JSON.stringify(doc));
 }
 
 async function readPrices(env, origin, destination, from, to) {
   const out = [];
   if (!env.PRICES) return out;
-  const { keys } = await env.PRICES.list({ prefix: `price:${origin}:${destination}:` });
-  for (const k of keys) {
-    const rec = await env.PRICES.get(k.name, 'json');
-    if (!rec) continue;
-    if (from && rec.date < from) continue;
-    if (to && rec.date > to) continue;
-    const histRaw = await env.PRICES.get(histKey(origin, destination, rec.date), 'json');
-    out.push({ ...rec, history: Array.isArray(histRaw) ? histRaw : [] });
+  const doc = await readRouteDoc(env, origin, destination);
+  if (doc) {
+    for (const rec of Object.values(doc.prices || {})) {
+      if (from && rec.date < from) continue;
+      if (to && rec.date > to) continue;
+      out.push(rec);
+    }
+  } else {
+    // Старый формат (ключ на дату) — поддерживаем чтение, чтобы не терять данные.
+    const { keys } = await env.PRICES.list({ prefix: `price:${origin}:${destination}:` });
+    for (const k of keys) {
+      const rec = await env.PRICES.get(k.name, 'json');
+      if (!rec) continue;
+      if (from && rec.date < from) continue;
+      if (to && rec.date > to) continue;
+      const histRaw = await env.PRICES.get(legacyHistKey(origin, destination, rec.date), 'json');
+      out.push({ ...rec, history: Array.isArray(histRaw) ? histRaw : [] });
+    }
   }
   out.sort((a, b) => (a.date < b.date ? -1 : 1));
   return out;
@@ -208,22 +244,43 @@ async function refreshRoute(env, route, from, to) {
     to,
     env,
   });
-  let saved = 0;
-  // Демо-цены не затирают реальные данные: пишем их только если явно разрешено (DEMO_PRICES=1).
   if (res.source === 'demo' && env.DEMO_PRICES !== '1') {
     return {
       route: `${route.origin}→${route.destination}`,
       source: res.source,
       saved: 0,
       ok: false,
-      note: 'Демо-цены пропущены (реальные значения не перезаписаны). Задайте TRAVELPAYOUTS_TOKEN, чтобы собирать настоящие цены; DEMO_PRICES=1 — разрешить демо.',
+      note: 'Демо-цены пропущены (реальные значения не перезаписаны).',
     };
   }
+  const doc = (await readRouteDoc(env, route.origin, route.destination)) || {
+    origin: route.origin,
+    destination: route.destination,
+    prices: {},
+  };
+  let saved = 0;
   for (const [date, price] of res.prices) {
     if (date < from || date > to) continue;
-    await savePrice(env, route.origin, route.destination, date, price, res.source, checkedAt);
+    const prev = doc.prices[date];
+    const prevPrice = prev && typeof prev.price === 'number' ? prev.price : null;
+    const history = Array.isArray(prev && prev.history) ? prev.history.slice() : [];
+    history.push({ price, checked_at: checkedAt });
+    while (history.length > 12) history.shift();
+    doc.prices[date] = {
+      origin: route.origin,
+      destination: route.destination,
+      date,
+      price,
+      prev_price: prevPrice,
+      delta: prevPrice == null ? null : price - prevPrice,
+      source: res.source,
+      checked_at: checkedAt,
+      history,
+    };
     saved += 1;
   }
+  doc.updated_at = checkedAt;
+  await saveRouteDoc(env, route.origin, route.destination, doc);
   return {
     route: `${route.origin}→${route.destination}`,
     source: res.source,
@@ -274,7 +331,39 @@ async function apiPrices(url, env) {
     return { ok: true, generated_at: new Date().toISOString(), source: 'kv', routes: all };
   }
 
-  const prices = await readPrices(env, origin, destination, from || defFrom, to || defTo);
+  let prices = await readPrices(env, origin, destination, from || defFrom, to || defTo);
+  // Если в KV нет свежих данных — берём цены напрямую у источника (без записи в KV),
+  // чтобы поиск по любому месту работал сразу, а не после очередного часового обхода.
+  const newestBefore = prices.reduce((a, p) => (a == null || p.checked_at > a.checked_at ? p.checked_at : a), null);
+  const isStale = !newestBefore || Date.now() - Date.parse(newestBefore) > STALE_HOURS * 3600e3;
+  if (isStale) {
+    try {
+      const live = await collectPrices({ origin, destination, from: from || defFrom, to: to || defTo, env });
+      if (live && live.prices && live.prices.size) {
+        const checkedAt = new Date().toISOString();
+        const merged = [];
+        const byDate = new Map(prices.map((p) => [p.date, p]));
+        for (const [date, price] of live.prices) {
+          if (date < (from || defFrom) || date > (to || defTo)) continue;
+          const prev = byDate.get(date);
+          const prevPrice = prev && typeof prev.price === 'number' ? prev.price : null;
+          const history = Array.isArray(prev && prev.history) ? prev.history.slice() : [];
+          history.push({ price, checked_at: checkedAt });
+          while (history.length > 12) history.shift();
+          merged.push({
+            origin, destination, date, price,
+            prev_price: prevPrice,
+            delta: prevPrice == null ? null : price - prevPrice,
+            source: live.source, checked_at: checkedAt, history,
+          });
+          byDate.set(date, merged[merged.length - 1]);
+        }
+        prices = merged.length ? merged : prices;
+      }
+    } catch {
+      /* не смогли получить живые данные — отдаём то, что есть в KV */
+    }
+  }
   const newest = prices.reduce((a, p) => (a == null || p.checked_at > a.checked_at ? p.checked_at : a), null);
   const stale = newest ? Date.now() - Date.parse(newest) > STALE_HOURS * 3600e3 : true;
   const sources = [...new Set(prices.map((p) => p.source))];
