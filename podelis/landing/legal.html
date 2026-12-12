@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Правовая информация — «Поделись рублём»</title>
+<meta name="description" content="Правовая информация проекта «Поделись рублём»: статус проекта, разделение благотворительных средств и рекламного дохода, тестовый режим.">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="bg-fx"></div>
+
+<header class="nav">
+  <div class="wrap nav-inner">
+    <a class="brand" href="/index.html">
+      <img src="/assets/logo.svg" alt="Логотип «Поделись рублём»" width="38" height="38">
+      <span>Поделись&nbsp;рублём</span>
+    </a>
+    <nav class="nav-links" aria-label="Навигация">
+      <a href="/index.html#how">Как это работает</a>
+      <a href="/index.html#pots">Копилки</a>
+      <a href="/index.html#report">Отчётность</a>
+    </nav>
+    <div class="nav-cta">
+      <span class="badge demo">Закрытая разработка</span>
+      <a class="btn btn-primary btn-sm" href="/index.html#app">Обратная связь</a>
+    </div>
+    <button class="burger" id="burger" aria-label="Меню">☰</button>
+  </div>
+</header>
+
+<main class="section">
+  <div class="wrap" style="max-width:860px">
+    <span class="eyebrow">Документы</span>
+    <h1 style="font-size:clamp(1.9rem,4vw,2.6rem)">Правовая информация</h1>
+    <p class="lead" style="margin-bottom:26px">
+      Документ описывает статус проекта «Поделись рублём», источники средств и границы того,
+      что платформа обещает и чего не обещает.
+    </p>
+
+    <div class="card" style="margin-bottom:16px">
+      <h2 style="font-size:1.3rem">1. Статус проекта</h2>
+      <p>
+        «Поделись рублём» находится на стадии <b>закрытой разработки и тестирования</b>.
+        Публичный запуск, приём платежей и работа в полном режиме не объявлены.
+        Все данные в приложении и на сайте — демонстрационные.
+      </p>
+      <p style="margin-bottom:0">
+        Материалы проекта <b>не являются офертой</b>, публичной офертой, приглашением заключить договор
+        или гарантией результата. Договорные отношения с пользователями на текущем этапе не заключаются.
+      </p>
+    </div>
+
+    <div class="card" style="margin-bottom:16px" id="donations">
+      <h2 style="font-size:1.3rem">2. Благотворительные средства</h2>
+      <p>
+        Средства, направленные участниками в копилки добра и подарков, являются целевыми благотворительными средствами.
+        Они расходуются строго по назначению конкретной копилки и ведутся <b>отдельным контуром</b>.
+      </p>
+      <ul class="check-list">
+        <li>Каждое поступление и каждый расход фиксируются построчно с датой, статьёй и источником.</li>
+        <li>Расход подтверждается закупкой, чеком и фактом передачи.</li>
+        <li>По открытым копилкам доступна независимая проверка.</li>
+        <li>Благотворительные средства не смешиваются с доходом площадки.</li>
+      </ul>
+    </div>
+
+    <div class="card" style="margin-bottom:16px" id="ads">
+      <h2 style="font-size:1.3rem">3. Рекламный доход</h2>
+      <p>
+        Единственный источник дохода площадки — <b>разрешённая реклама</b> в приложении и на сайте.
+        Рекламный доход направляется на развитие и инфраструктуру платформы.
+      </p>
+      <p style="margin-bottom:0">
+        Рекламные размещения не влияют на суммы копилок, на приоритет сборов и на результаты розыгрышей.
+        Условия размещения и партнёры раскрываются публично.
+      </p>
+    </div>
+
+    <div class="card" style="margin-bottom:16px">
+      <h2 style="font-size:1.3rem">4. Розыгрыши и участие</h2>
+      <ul class="check-list" style="margin-bottom:0">
+        <li>Участие в розыгрышах <b>бесплатное</b>.</li>
+        <li>Шансы не покупаются и не продаются; билеты не переводятся.</li>
+        <li>Один аккаунт — один билет; победитель определяется случайно, результат публикуется.</li>
+        <li>Призы предоставляют спонсоры площадки на безвозмездной основе.</li>
+      </ul>
+    </div>
+
+    <div class="card" style="margin-bottom:16px">
+      <h2 style="font-size:1.3rem">5. Данные и платежи</h2>
+      <ul class="check-list" style="margin-bottom:0">
+        <li>Платёжные интеграции не подключены, приём платежей не выполняется.</li>
+        <li>Данные банковских карт и реквизиты не собираются и не хранятся.</li>
+        <li>Текущая сборка работает в демо-режиме и не передаёт персональные данные третьим лицам.</li>
+        <li>Состав персональных данных и сроки их хранения будут опубликованы до запуска платёжного контура.</li>
+      </ul>
+    </div>
+
+    <div class="card" style="margin-bottom:16px">
+      <h2 style="font-size:1.3rem">6. Юридическая модель</h2>
+      <p style="margin-bottom:0">
+        Окончательная юридическая модель (фонд или коммерческая организация), а также состав и порядок
+        работы с благотворительными средствами находятся в проработке. До её утверждения и регистрации
+        проект не принимает целевые средства и не оказывает услуги за плату.
+      </p>
+    </div>
+
+    <div class="card-soft" style="margin-bottom:24px">
+      <p class="dim" style="margin:0;font-size:0.84rem">
+        Документ носит информационный характер и может быть обновлён по мере развития проекта.
+        Актуальная редакция всегда размещена на этой странице.
+      </p>
+    </div>
+
+    <a class="btn btn-ghost" href="/index.html">← Вернуться на главную</a>
+  </div>
+</main>
+
+<footer class="footer">
+  <div class="wrap footer-legal" style="border-top:0;margin-top:0;padding-top:0">
+    <p class="dim">© <span id="year">2026</span> «Поделись рублём». Проект в закрытой разработке. Не является офертой.</p>
+  </div>
+</footer>
+
+<script>
+  document.getElementById('year').textContent = String(new Date().getFullYear());
+  const burger = document.getElementById('burger');
+  const nav = document.querySelector('.nav');
+  burger.addEventListener('click', () => nav.classList.toggle('open'));
+</script>
+</body>
+</html>

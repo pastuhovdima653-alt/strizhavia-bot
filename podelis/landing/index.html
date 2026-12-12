@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Поделись рублём — совместные копилки помощи детям и семьям. Старт — Сахалин</title>
+<meta name="description" content="«Поделись рублём» — платформа совместных копилок добра и подарков. Первая точка входа — Сахалин. Бесплатные розыгрыши, прозрачная отчётность, помощь детям и семьям. Проект в закрытой разработке.">
+<meta property="og:title" content="Поделись рублём">
+<meta property="og:description" content="Совместные копилки помощи детям и семьям. Старт — Сахалин. Проект в закрытой разработке, реальных платежей нет.">
+<meta property="og:image" content="/assets/logo.svg">
+<meta property="og:type" content="website">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/assets/favicon.svg">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="bg-fx"></div>
+
+<header class="nav">
+  <div class="wrap nav-inner">
+    <a class="brand" href="#top">
+      <img src="/assets/logo.svg" alt="Логотип «Поделись рублём»" width="38" height="38">
+      <span>Поделись&nbsp;рублём</span>
+    </a>
+    <nav class="nav-links" aria-label="Основная навигация">
+      <a href="#how">Как это работает</a>
+      <a href="#pots">Копилки</a>
+      <a href="#deeds">День добрых дел</a>
+      <a href="#giveaways">Розыгрыши</a>
+      <a href="#report">Отчётность</a>
+      <a href="#legal">Правовая информация</a>
+    </nav>
+    <div class="nav-cta">
+      <span class="badge demo">Закрытая разработка</span>
+      <a class="btn btn-primary btn-sm" href="#app">Открыть Mini App</a>
+    </div>
+    <button class="burger" id="burger" aria-label="Меню" aria-expanded="false">☰</button>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <span class="eyebrow">Старт — Сахалин · Южно-Сахалинск</span>
+        <h1>Поделись рублём — <span class="gradient-text">копилки, которые видно</span></h1>
+        <p class="lead">
+          Совместные копилки добра и подарков: жители Сахалина собирают деньги и вещи
+          на конкретные нужды детей и семей — и видят, куда ушёл каждый рубль.
+        </p>
+        <div class="hero-badges">
+          <span class="badge">Бесплатные розыгрыши</span>
+          <span class="badge gold">Проверяемая отчётность</span>
+          <span class="badge muted">Без продажи шансов</span>
+        </div>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#app">Открыть Mini App</a>
+          <a class="btn btn-ghost" href="#how">Как это работает</a>
+        </div>
+        <p class="fine">
+          Проект находится в закрытой разработке и тестировании. Реальных платежей нет:
+          все суммы на сайте и в приложении — демонстрационные. Материалы не являются офертой.
+        </p>
+      </div>
+
+      <div class="hero-card card">
+        <div class="hero-card-head">
+          <span class="badge muted">Демо-режим</span>
+          <span class="dim num" id="heroUpdated">—</span>
+        </div>
+        <h3 class="hero-pot-title">Тёплая одежда к зиме</h3>
+        <p class="dim">Южно-Сахалинск · до 10 февраля</p>
+        <div class="big-num num" id="heroCollected">214 600 ₽</div>
+        <div class="progress"><span id="heroBar" style="width:35%"></span></div>
+        <div class="hero-meta">
+          <div><span class="dim">Собрано</span><b class="num" id="heroMetaCollected">214 600 ₽</b></div>
+          <div><span class="dim">Цель</span><b class="num" id="heroMetaGoal">620 000 ₽</b></div>
+          <div><span class="dim">Участников</span><b class="num" id="heroMetaPeople">268</b></div>
+        </div>
+        <div class="hero-feed">
+          <div class="feed-item"><span class="dot"></span> Демо-обновление: закуплено 80 комплектов</div>
+          <div class="feed-item"><span class="dot"></span> Демо-обновление: передан первый транз</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="wrap">
+      <div class="demo-strip">
+        <b>Демо-режим.</b> Платёжные интеграции не подключены, приём платежей не выполняется.
+        Все копилки, суммы и отчёты — демонстрационные данные.
+      </div>
+    </div>
+  </section>
+
+  <!-- КАК ЭТО РАБОТАЕТ -->
+  <section id="how" class="section">
+    <div class="wrap">
+      <span class="eyebrow">Как это работает</span>
+      <h2>Пять шагов от идеи до отчёта</h2>
+      <p class="section-lead">Схема одна и та же для любого города, где появляется копилка. Первый город — Южно-Сахалинск и Сахалинская область.</p>
+
+      <ol class="steps">
+        <li class="card">
+          <span class="step-num">1</span>
+          <h3>Появляется нужда</h3>
+          <p>Житель, школа, приют или местный фонд описывает конкретную потребность: что нужно, для кого, сколько стоит и к какому сроку.</p>
+        </li>
+        <li class="card">
+          <span class="step-num">2</span>
+          <h3>Открывается копилка</h3>
+          <p>Платформа создаёт копилку с целью, сроком и списком позиций. Видно, кому именно помогает сбор и в каком городе.</p>
+        </li>
+        <li class="card">
+          <span class="step-num">3</span>
+          <h3>Люди участвуют</h3>
+          <p>Участие в копилке, «Дне добрых дел» и розыгрышах бесплатное. Шансы в розыгрышах не покупаются и не продаются.</p>
+        </li>
+        <li class="card">
+          <span class="step-num">4</span>
+          <h3>Помощь передаётся</h3>
+          <p>Помощь закупается и передаётся: на складе, в школу, в приют. Каждый этап фиксируется и попадает в ленту копилки.</p>
+        </li>
+        <li class="card">
+          <span class="step-num">5</span>
+          <h3>Отчёт и независимая проверка</h3>
+          <p>Поступления и расходы показываются таблицей в приложении. Открытую копилку может проверить независимый проверяющий.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- КОПИЛКИ -->
+  <section id="pots" class="section">
+    <div class="wrap">
+      <span class="eyebrow">Копилки</span>
+      <h2>Копилки добра и подарков</h2>
+      <p class="section-lead">Каждая копилка привязана к городу, сроку и списку нужд. Ниже — примеры из Сахалинской области.</p>
+      <div class="pots-grid" id="potsGrid">
+        <div class="card muted">Загрузка демо-данных…</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ДЕНЬ ДОБРЫХ ДЕЛ -->
+  <section id="deeds" class="section">
+    <div class="wrap">
+      <span class="eyebrow">Каждую неделю</span>
+      <h2>«День добрых дел»</h2>
+      <p class="section-lead">
+        Раздел с заданиями недели: простые действия, которые реально помогают — рассказать о проекте,
+        проверить список, приехать на разгрузку, предложить свою копилку. За выполнение начисляются баллы.
+      </p>
+      <div class="tasks-grid" id="tasksGrid"></div>
+    </div>
+  </section>
+
+  <!-- РОЗЫГРЫШИ -->
+  <section id="giveaways" class="section">
+    <div class="wrap">
+      <span class="eyebrow">Розыгрыши</span>
+      <h2>Бесплатные розыгрыши с прозрачными правилами</h2>
+      <p class="section-lead">
+        Участие бесплатное: один Telegram-аккаунт — один билет. Шансы не покупаются, билеты не переводятся,
+        победитель определяется случайно, результат публикуется в отчётности.
+      </p>
+      <div class="gw-grid" id="gwGrid"></div>
+    </div>
+  </section>
+
+  <!-- ОТЧЁТНОСТЬ -->
+  <section id="report" class="section">
+    <div class="wrap report-grid">
+      <div>
+        <span class="eyebrow">Отчётность</span>
+        <h2>Прозрачно: поступления и расходы</h2>
+        <p class="section-lead">
+          Отчётность ведётся по двум раздельным контурам: благотворительные средства и рекламный доход.
+          В приложении таблица показывает дату, статью, сумму и источник — и отдельно помечена как тестовая.
+        </p>
+        <ul class="check-list">
+          <li>Каждое поступление и каждый расход — отдельной строкой с датой.</li>
+          <li>Копилка проходит независимую проверку: чеки, акты, подтверждение получения.</li>
+          <li>Благотворительные средства не смешиваются с рекламным доходом.</li>
+          <li>Рекламный доход расходуется только на развитие платформы.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="report-head">
+          <h3>Демо-таблица поступлений</h3>
+          <span class="badge warn">Тестовый режим</span>
+        </div>
+        <div class="table-wrap">
+          <table class="table" id="reportTable">
+            <thead>
+              <tr><th>Дата</th><th>Статья</th><th>Сумма</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="fine">Цифры демонстрационные и не являются отчётностью реальных операций.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ДЕТИ И СЕМЬИ -->
+  <section id="kids" class="section">
+    <div class="wrap">
+      <span class="eyebrow">Для кого</span>
+      <h2>Помощь детям и семьям</h2>
+      <div class="grid-3">
+        <div class="card">
+          <h3>Школьные наборы</h3>
+          <p>Канцелярия, форма и книги к 1 сентября — для первоклассников и детей из малоимущих семей.</p>
+        </div>
+        <div class="card">
+          <h3>Тёплое и необходимое</h3>
+          <p>Одежда, обувь, средства гигиены и детское питание в холодный сезон.</p>
+        </div>
+        <div class="card">
+          <h3>Медицина и реабилитация</h3>
+          <p>Оборудование для детских поликлиник и кабинетов, реабилитационный помощь.</p>
+        </div>
+        <div class="card">
+          <h3>Детские дома и приюты</h3>
+          <p>Регулярные поставки: корм, пледы, бытовые мелочи, подарки к праздникам.</p>
+        </div>
+        <div class="card">
+          <h3>Инфраструктура двора</h3>
+          <p>Игровые площадки, спортивные зоны и безопасная среда во дворах.</p>
+        </div>
+        <div class="card">
+          <h3>Экстренная помощь</h3>
+          <p>Быстрые сборы на срочные нужды, когда время идёт на часы, а не на недели.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ДВА КОНТУРА -->
+  <section id="model" class="section">
+    <div class="wrap">
+      <span class="eyebrow">Финансовая модель</span>
+      <h2>Благотворительные средства и рекламный доход — раздельно</h2>
+      <p class="section-lead">Два денежных потока существуют параллельно и не смешиваются между собой.</p>
+      <div class="grid-2">
+        <div class="card model-card">
+          <span class="badge gold">Контур 1</span>
+          <h3>Благотворительные средства</h3>
+          <p>Деньги и вещи, которые участники направляют в конкретные копилки добра и подарков. Идут строго по назначению, закупаются и передаются, попадают в отчётность построчно.</p>
+          <ul class="check-list compact">
+            <li>Только под заявленную цель копилки.</li>
+            <li>Каждый расход подтверждён закупкой и передачей.</li>
+            <li>Открытая лента обновлений по каждой копилке.</li>
+          </ul>
+        </div>
+        <div class="card model-card">
+          <span class="badge">Контур 2</span>
+          <h3>Рекламный доход</h3>
+          <p>Единственный источник дохода площадки — разрешённая реклама в приложении. Реклама не влияет на суммы копилок, очередь и результаты розыгрышей.</p>
+          <ul class="check-list compact">
+            <li>Реклама отделена от благотворительных средств.</li>
+            <li>Доход идёт на развитие платформы и её инфраструктуру.</li>
+            <li>Партнёры и условия размещения — публично.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- МАСШТАБИРОВАНИЕ -->
+  <section id="scale" class="section">
+    <div class="wrap">
+      <span class="eyebrow">Рост</span>
+      <h2>От Сахалина к другим городам и странам</h2>
+      <p class="section-lead">Сахалин — первая точка входа и первый копилка-регион. Дальше — очередь городов по готовности инфраструктуры и партнёров.</p>
+      <ol class="roadmap">
+        <li class="road-item active">
+          <span class="road-dot"></span>
+          <div>
+            <b>Этап 1 · Южно-Сахалинск и Сахалинская область</b>
+            <p>Первая копилка-регион: копилки по городам области, «День добрых дел» и бесплатные розыгрыши.</p>
+          </div>
+        </li>
+        <li class="road-item">
+          <span class="road-dot"></span>
+          <div>
+            <b>Этап 2 · Города Дальнего Востока и Сибири</b>
+            <p>Подключение городов с готовой инфраструктурой доставки и локальными партнёрами.</p>
+          </div>
+        </li>
+        <li class="road-item">
+          <span class="road-dot"></span>
+          <div>
+            <b>Этап 3 · Крупные города</b>
+            <p>Сеть городских копилок и совместных проектов с бизнесом и НКО.</p>
+          </div>
+        </li>
+        <li class="road-item">
+          <span class="road-dot"></span>
+          <div>
+            <b>Этап 4 · Страны СНГ и зарубежные площадки</b>
+            <p>Отдельные контуры под местное законодательство, языки и платёжную инфраструктуру.</p>
+          </div>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- ЮРИДИЧЕСКИЙ -->
+  <section id="legal" class="section">
+    <div class="wrap">
+      <span class="eyebrow">Честно и без обещаний</span>
+      <h2>Статус проекта и правовая информация</h2>
+      <div class="card legal-card">
+        <p>
+          «Поделись рублём» — проект на стадии <b>закрытой разработки и тестирования</b>.
+          Он не является офертой, публичной офертой или приглашением заключить договор,
+          и не содержит обещаний результата. Материалы сайта и данные приложения — демонстрационные.
+        </p>
+        <p>
+          Платёжные интеграции не подключены, приём платежей не выполняется, реквизиты и карты не собираются.
+          Доход площадки формируется только за счёт разрешённой рекламы; благотворительные средства
+          ведутся в отдельном контуре. Юридическая модель (фонд или коммерческая организация) находится в проработке.
+        </p>
+        <a class="btn btn-ghost" href="/legal.html">Читать полную правовую информацию</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ФОРМА -->
+  <section id="app" class="section">
+    <div class="wrap contact-grid">
+      <div>
+        <span class="eyebrow">Связь</span>
+        <h2>Обратная связь и партнёрства</h2>
+        <p class="section-lead">
+          Открыть копилку, предложить партнёрство, стать волонтёром или спросить про отчётность —
+          напишите нам. Форма работает в тестовом режиме: сообщение сохраняется в браузере и готовится к отправке.
+        </p>
+        <ul class="check-list">
+          <li>Открыть копилку под нужду вашего района.</li>
+          <li>Стать партнёром: локальный бизнес, НКО, школа, приют.</li>
+          <li>Стать независимым проверяющим отчётов.</li>
+          <li>Подключить свой город к площадке.</li>
+        </ul>
+      </div>
+      <form class="card form" id="contactForm" novalidate>
+        <div class="form-row">
+          <label>Как к вам обращаться<input type="text" name="name" placeholder="Имя" required></label>
+        </div>
+        <div class="form-row">
+          <label>Контакт (телефон, Telegram или e-mail)<input type="text" name="contact" placeholder="@username или +7 …" required></label>
+        </div>
+        <div class="form-row">
+          <label>Тема
+            <select name="topic">
+              <option>Открыть копилку</option>
+              <option>Партнёрство</option>
+              <option>Волонтёрство</option>
+              <option>Вопрос по отчётности</option>
+              <option>Подключение города</option>
+              <option>Другое</option>
+            </select>
+          </label>
+        </div>
+        <div class="form-row">
+          <label>Сообщение<textarea name="message" rows="4" placeholder="Коротко о задаче"></textarea></label>
+        </div>
+        <label class="consent">
+          <input type="checkbox" name="consent" required>
+          <span>Понимаю, что проект находится в закрытой разработке, а отправленная форма не является офертой.</span>
+        </label>
+        <button class="btn btn-primary" type="submit">Отправить</button>
+        <p class="form-status" id="formStatus" role="status"></p>
+      </form>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="wrap footer-inner">
+    <div class="footer-brand">
+      <img src="/assets/logo.svg" alt="" width="34" height="34">
+      <div>
+        <b>Поделись рублём</b>
+        <p class="dim">Совместные копилки помощи детям и семьям. Старт — Сахалин.</p>
+      </div>
+    </div>
+    <div class="footer-cols">
+      <div>
+        <b class="dim">Разделы</b>
+        <a href="#how">Как это работает</a>
+        <a href="#pots">Копилки</a>
+        <a href="#report">Отчётность</a>
+      </div>
+      <div>
+        <b class="dim">Документы</b>
+        <a href="/legal.html">Правовая информация</a>
+        <a href="/legal.html#donations">Благотворительные средства</a>
+        <a href="/legal.html#ads">Рекламный доход</a>
+      </div>
+      <div>
+        <b class="dim">Приложение</b>
+        <a href="https://podelis-miniapp.pages.dev" id="miniappLink" target="_blank" rel="noopener">Telegram Mini App</a>
+        <span class="dim">Демо-режим</span>
+      </div>
+    </div>
+  </div>
+  <div class="wrap footer-legal">
+    <p class="dim">
+      © <span id="year">2026</span> «Поделись рублём». Проект в закрытой разработке и тестировании.
+      Не является офертой. Реальных платежей нет, все суммы демонстрационные.
+    </p>
+  </div>
+</footer>
+
+<script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+name = "podelis-api"
+main = "src/index.js"
+compatibility_date = "2024-11-01"
+
+# KV с демо-данными платформы «Поделись рублём».
+# npx wrangler kv namespace create PODELIS
+[[kv_namespaces]]
+binding = "PODELIS"
+id = "45e464d18e0c45b5b199ceb3253d7432"
+
+[vars]
+# Публичный адрес Mini App (для подписи в Telegram). Заполняется позже.
+PUBLIC_URL = ""
+# Платёжные интеграции отсутствуют. Платёжные ключи не используются.
+DEMO_MODE = "1"

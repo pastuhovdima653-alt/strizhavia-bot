@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Поделись рублём</title>
+<meta name="description" content="Telegram Mini App платформы «Поделись рублём»: копилки добра и подарков, «День добрых дел», бесплатные розыгрыши, отчётность. Демо-режим.">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="bg-fx"></div>
+
+<div class="app">
+  <header class="app-head">
+    <img src="/assets/logo.svg" alt="" width="36" height="36">
+    <div>
+      <div class="app-title">Поделись рублём</div>
+      <div class="app-sub" id="headSub">Демо-режим · загрузка…</div>
+    </div>
+  </header>
+
+  <div class="demo-strip" id="demoStrip">
+    Демо-режим: реальных платежей нет, все суммы демонстрационные.
+  </div>
+
+  <!-- Главная: копилки -->
+  <section class="view active" id="view-pots">
+    <h2 class="view-title">Копилки города</h2>
+    <p class="view-lead">Добрые дела и подарки, которые открыты прямо сейчас.</p>
+    <div class="chips" id="cityChips"></div>
+    <div id="potsList"><div class="loader">Загружаем копилки…</div></div>
+  </section>
+
+  <!-- День добрых дел -->
+  <section class="view" id="view-deeds">
+    <h2 class="view-title">День добрых дел</h2>
+    <p class="view-lead">Задания недели. Выполнение отмечается в демо-профиле, баллы начисляются демонстрационно.</p>
+    <div id="tasksList"><div class="loader">Загружаем задания…</div></div>
+  </section>
+
+  <!-- Розыгрыши -->
+  <section class="view" id="view-giveaways">
+    <h2 class="view-title">Розыгрыши</h2>
+    <p class="view-lead">Участие бесплатное. Шансы не покупаются: один аккаунт — один билет.</p>
+    <div id="gwList"><div class="loader">Загружаем розыгрыши…</div></div>
+  </section>
+
+  <!-- Отчётность -->
+  <section class="view" id="view-report">
+    <h2 class="view-title">Отчётность</h2>
+    <p class="view-lead">Поступления и расходы в тестовом режиме. Демонстрационные данные.</p>
+    <div class="report-summary" id="reportSummary"></div>
+    <div class="report-block">
+      <h3>Поступления</h3>
+      <div class="table-wrap"><table class="table" id="inTable"><thead><tr><th>Дата</th><th>Статья</th><th>Сумма</th></tr></thead><tbody></tbody></table></div>
+    </div>
+    <div class="report-block">
+      <h3>Расходы</h3>
+      <div class="table-wrap"><table class="table" id="outTable"><thead><tr><th>Дата</th><th>Статья</th><th>Сумма</th></tr></thead><tbody></tbody></table></div>
+    </div>
+    <div class="card-soft">
+      <p class="dim" style="margin:0;font-size:0.82rem" id="reportNote"></p>
+    </div>
+  </section>
+
+  <!-- Профиль -->
+  <section class="view" id="view-profile">
+    <h2 class="view-title">Профиль</h2>
+    <div class="card profile-head">
+      <div class="avatar" id="avatar">Д</div>
+      <div>
+        <div class="profile-name" id="profileName">Демо-участник</div>
+        <div class="profile-city" id="profileCity">Южно-Сахалинск, Сахалинская область</div>
+      </div>
+    </div>
+    <div class="stat-row" id="statRow"></div>
+    <div class="card" style="margin-bottom:14px">
+      <h3 style="margin-bottom:10px">Ваш город и регион</h3>
+      <div class="select-row">
+        <select id="citySelect"></select>
+        <select id="regionSelect"></select>
+      </div>
+    </div>
+    <div class="card-soft">
+      <ul class="list-note">
+        <li>Профиль демонстрационный: Telegram-данные не запрашиваются в этой сборке.</li>
+        <li>Платёжные данные не собираются и не хранятся.</li>
+        <li>Участие в розыгрышах бесплатное, шансы не покупаются.</li>
+        <li>Доход площадки — только разрешённая реклама; благотворительные средства идут отдельным контуром.</li>
+        <li>Проект в закрытой разработке, материалы не являются офертой.</li>
+      </ul>
+    </div>
+  </section>
+</div>
+
+<nav class="tabs" id="tabs">
+  <button class="tab active" data-view="view-pots">
+    <svg viewBox="0 0 24 24"><path d="M3 10h18v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 10l2-5h14l2 5"/><path d="M12 5v16"/></svg>
+    Копилки
+  </button>
+  <button class="tab" data-view="view-deeds">
+    <svg viewBox="0 0 24 24"><path d="M12 3l2.5 5.2 5.5.8-4 3.9 1 5.6-5-2.7-5 2.7 1-5.6-4-3.9 5.5-.8z"/></svg>
+    День дел
+  </button>
+  <button class="tab" data-view="view-giveaways">
+    <svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M3 12h18"/><path d="M12 8v13"/><path d="M12 8S9 3 7 5s5 3 5 3zM12 8s3-5 5-3-5 3-5 3z"/></svg>
+    Розыгрыши
+  </button>
+  <button class="tab" data-view="view-report">
+    <svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>
+    Отчёт
+  </button>
+  <button class="tab" data-view="view-profile">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>
+    Профиль
+  </button>
+</nav>
+
+<script src="/app.js"></script>
+</body>
+</html>
