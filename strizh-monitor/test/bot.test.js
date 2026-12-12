@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { handleUpdate } from '../worker/src/bot.js';
 import { createSubscription } from '../worker/src/subs.js';
-import { listSubs, subsOfUser } from '../worker/src/kv.js';
+import { listSubs, subsOfUser, getFs, setFs, kvGet } from '../worker/src/kv.js';
 import { resetCache } from '../worker/src/prices.js';
 
 function fakeKV() {
@@ -260,4 +260,57 @@ test('кнопки выбора места не превышают лимит ca
   for (const d of datas) {
     assert.ok(Buffer.byteLength(d, 'utf8') <= 64, `callback_data слишком длинный: ${d}`);
   }
+});
+
+test('/stop отменяет подписку и удаляет её (обещано в политике данных)', async () => {
+  resetCache();
+  const MONITOR = fakeKV();
+  const env = { MONITOR, BOT_TOKEN: 'test' };
+  await createSubscription(env, sub({ id: 'sStop' }));
+  assert.equal((await subsOfUser(env, CHAT)).length, 1);
+
+  const cap = captureTelegram();
+  try {
+    const r = await handleUpdate({ message: { chat: { id: CHAT }, text: '/stop' } }, env);
+    assert.equal(r, 'stopped');
+  } finally {
+    cap.restore();
+  }
+  assert.equal((await subsOfUser(env, CHAT)).length, 0, 'подписка удалена');
+  const texts = cap.sent.filter((m) => m.method === 'sendMessage').map((m) => m.body.text);
+  assert.ok(texts.some((t) => /отменено подписок/i.test(t)), 'бот подтвердил отмену');
+});
+
+test('/delete_my_data удаляет все данные пользователя', async () => {
+  resetCache();
+  const MONITOR = fakeKV();
+  const env = { MONITOR, BOT_TOKEN: 'test' };
+  await createSubscription(env, sub({ id: 'sDel' }));
+  await setFs(env, CHAT, { step: 'origin' });
+
+  const cap = captureTelegram();
+  try {
+    const r = await handleUpdate({ message: { chat: { id: CHAT }, text: '/delete_my_data' } }, env);
+    assert.equal(r, 'deleted');
+  } finally {
+    cap.restore();
+  }
+  assert.equal((await subsOfUser(env, CHAT)).length, 0, 'подписки удалены');
+  assert.equal(await getFs(env, CHAT), null, 'состояние диалога удалено');
+});
+
+test('/feedback складывает обращение в очередь оператора', async () => {
+  resetCache();
+  const MONITOR = fakeKV();
+  const env = { MONITOR, BOT_TOKEN: 'test' };
+  const cap = captureTelegram();
+  try {
+    const r = await handleUpdate({ message: { chat: { id: CHAT }, text: '/feedback хочу отменить поездку' } }, env);
+    assert.equal(r, 'feedback');
+  } finally {
+    cap.restore();
+  }
+  const queue = await kvGet(env, 'feedback:queue');
+  assert.ok(Array.isArray(queue) && queue.length === 1, 'обращение в очереди');
+  assert.equal(queue[0].text, 'хочу отменить поездку');
 });
