@@ -192,6 +192,16 @@ async function refreshRoute(env, route, from, to) {
     env,
   });
   let saved = 0;
+  // Демо-цены не затирают реальные данные: пишем их только если явно разрешено (DEMO_PRICES=1).
+  if (res.source === 'demo' && env.DEMO_PRICES !== '1') {
+    return {
+      route: `${route.origin}→${route.destination}`,
+      source: res.source,
+      saved: 0,
+      ok: false,
+      note: 'Демо-цены пропущены (реальные значения не перезаписаны). Задайте TRAVELPAYOUTS_TOKEN, чтобы собирать настоящие цены; DEMO_PRICES=1 — разрешить демо.',
+    };
+  }
   for (const [date, price] of res.prices) {
     if (date < from || date > to) continue;
     await savePrice(env, route.origin, route.destination, date, price, res.source, checkedAt);

@@ -18,6 +18,9 @@ id = "8a5f248bdef94100bf9c6e7999425605"
 TRAVELPAYOUTS_TOKEN = ""
 # Публичный адрес Mini App (для подписи в Telegram)
 PUBLIC_URL = ""
+# Демо-цены не перезаписывают реальные данные, пока = 0.
+# Поставьте 1, чтобы воркер сам заполнял календарь демо-значениями.
+DEMO_PRICES = "0"
 # Секрет проверки заголовка X-Telegram-Bot-Api-Secret-Token:
 #   npx wrangler secret put WEBHOOK_SECRET
 # Токен СВОЕГО бота (не живой @SakhalinTenderDesk2026Bot!):
