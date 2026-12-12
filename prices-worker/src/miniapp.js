@@ -185,6 +185,10 @@ export function miniAppHtml(env) {
       <div><label>Куда</label><select id="destination"></select></div>
       <div><label>С</label><input type="date" id="from"></div>
       <div><label>По</label><input type="date" id="to"></div>
+      <div><label>Пересадки</label><select id="transfers">
+        <option value="0">Прямой рейс</option>
+        <option value="1" selected>Любой вариант (с пересадками)</option>
+      </select></div>
       <button class="primary" id="refresh">Обновить</button>
     </div>
     <div class="quick" id="quick"></div>
@@ -199,7 +203,7 @@ export function miniAppHtml(env) {
 
   <div class="panel conn" id="conn" style="display:none">
     <h2>С пересадками</h2>
-    <div class="csub">Прямых рейсов нет — подобрали варианты через хабы.</div>
+    <div class="csub">Варианты через хабы: два сегмента, пересадка 1–3 дня, цена — сумма сегментов.</div>
     <div id="connList"></div>
   </div>
 
@@ -209,7 +213,7 @@ export function miniAppHtml(env) {
   </div>
 
   <div class="foot">
-    Источник цен: Travelpayouts / Aviasales (нужен ключ TRAVELPAYOUTS_TOKEN) — либо демо-режим.
+    Источник цен: Авиакасса (ключ не нужен) — прямые рейсы и варианты с пересадкой через хабы.
     График в PNG: <a id="png" href="#">скачать</a>.
   </div>
 </div>
@@ -397,26 +401,34 @@ async function load() {
   if (!origin || !destination || !from || !to) return;
   $('#status').textContent = 'загрузка…';
   $('#stale').style.display = 'none';
+  const transfers = $('#transfers').value;
   const url = '/api/prices?origin=' + encodeURIComponent(origin) + '&destination=' + encodeURIComponent(destination) +
-    '&from=' + from + '&to=' + to;
-  $('#png').href = '/chart.png?origin=' + origin + '&destination=' + destination + '&from=' + from + '&to=' + to + '&mode=both';
+    '&from=' + from + '&to=' + to + '&transfers=' + transfers;
+  $('#png').href = '/chart.png?origin=' + origin + '&destination=' + destination + '&from=' + from + '&to=' + to + '&mode=both&transfers=' + transfers;
   try {
     const resp = await fetch(url, { cache: 'no-store' });
     const data = await resp.json();
     DATA = data;
     $('#src').textContent = 'источник: ' + (data.source || '—');
+    const connN = (data.connections && data.connections.options) ? data.connections.options.length : 0;
     $('#status').textContent = 'цен: ' + (data.prices ? data.prices.length : 0) +
+      (connN ? ' · связок: ' + connN : '') +
       ' · обновлено: ' + (data.generated_at || '—');
     $('#stale').style.display = data.stale ? 'inline-block' : 'none';
     const n = (data.prices || []).length;
     const note = $('#noData');
     const conn = data.connections || null;
-    if (!n) {
+    if (!n && connN) {
       note.classList.add('on');
-      note.textContent = (conn && (conn.options || []).length)
-        ? 'Прямых рейсов по направлению ' + origin + ' → ' + destination + ' нет — смотрите варианты с пересадками ниже.'
-        : 'По направлению ' + origin + ' → ' + destination + ' данных пока нет (цены собираются автоматически). '
-          + 'Можно выбрать другое место или вернуться позже.';
+      note.textContent = 'Прямых рейсов по направлению ' + origin + ' → ' + destination + ' нет — показаны варианты с пересадкой.';
+    } else if (!n) {
+      note.classList.add('on');
+      note.textContent = 'По направлению ' + origin + ' → ' + destination + ' данных пока нет (цены собираются автоматически). '
+        + 'Можно выбрать другое место или вернуться позже.';
+    } else if (transfers === '1' && connN) {
+      note.classList.add('on');
+      note.textContent = 'Режим «Любой вариант»: прямых рейсов ' + n + ' шт., вариантов с пересадкой — ' + connN + '. '
+        + 'В календаре — лучшая цена на дату (прямой или с пересадкой).';
     } else note.classList.remove('on');
     renderConnections(conn);
     render();
@@ -442,11 +454,13 @@ function renderConnections(conn) {
 
 function render() {
   const wrap = $('#months');
-  const byDate = new Map((DATA.prices || []).map(p => [p.date, p]));
-  const values = (DATA.prices || []).map(p => p.price).filter(v => v != null);
+  const useCombined = $('#transfers').value === '1' && (DATA.combined || []).length;
+  const list = useCombined ? DATA.combined : (DATA.prices || []);
+  const byDate = new Map(list.map(p => [p.date, p]));
+  const values = list.map(p => p.price).filter(v => v != null);
   const min = values.length ? Math.min(...values) : null;
   const max = values.length ? Math.max(...values) : null;
-  const best = (DATA.prices || []).reduce((a, p) => (a == null || p.price < a.price ? p : a), null);
+  const best = list.reduce((a, p) => (a == null || p.price < a.price ? p : a), null);
   const from = $('#from').value, to = $('#to').value;
   const months = [];
   const d = new Date(from + 'T00:00:00Z');
@@ -461,7 +475,7 @@ function render() {
     const first = new Date(Date.UTC(y, m - 1, 1));
     const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
     const lead = (first.getUTCDay() + 6) % 7;
-    const monthPrices = (DATA.prices || []).filter(p => p.date.slice(0, 7) === ym);
+    const monthPrices = list.filter(p => p.date.slice(0, 7) === ym);
     const bestOfMonth = monthPrices.reduce((a, p) => (a == null || p.price < a.price ? p : a), null);
     let cells = '';
     for (let i = 0; i < lead; i++) cells += '<div class="cell empty"></div>';
@@ -493,6 +507,8 @@ function showDetails(p) {
   $('#dTitle').textContent = p.date + ' — ' + fmt(p.price);
   const rows = [
     ['Цена', fmt(p.price)],
+    ['Тип', p.transfers ? ('с пересадкой через ' + (p.hub_name || p.hub)) : 'прямой рейс'],
+    ['Сегменты', (p.segments || []).map(s => s.origin + '→' + s.destination + ' ' + s.date + ' — ' + fmt(s.price)).join('; ') || '—'],
     ['Источник', p.source || '—'],
     ['Обновлено', p.checked_at ? new Date(p.checked_at).toLocaleString('ru-RU') : '—'],
     ['Изменение', p.prev_price ? ('было ' + fmt(p.prev_price) + ' → стало ' + fmt(p.price)) : 'первый замер'],
@@ -502,6 +518,24 @@ function showDetails(p) {
 }
 
 fillSelects();
+// Параметры ссылки: ?origin=UTP&destination=UUS&from=2027-01-01&to=2027-01-15&transfers=1
+(function applyQuery() {
+  const q = new URLSearchParams(location.search);
+  const setSel = (sel, val) => {
+    if (!val) return;
+    const el = $(sel);
+    if (!el) return;
+    if (!el.querySelector('option[value="' + val + '"]')) {
+      const o = document.createElement('option'); o.value = val; o.textContent = val; el.appendChild(o);
+    }
+    el.value = val;
+  };
+  setSel('#origin', (q.get('origin') || '').toUpperCase());
+  setSel('#destination', (q.get('destination') || '').toUpperCase());
+  if (q.get('from')) $('#from').value = q.get('from');
+  if (q.get('to')) $('#to').value = q.get('to');
+  if (q.get('transfers')) $('#transfers').value = q.get('transfers');
+})();
 quickRoutes();
 renderChips();
 makeSearch('origin');
