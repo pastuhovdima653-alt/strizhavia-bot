@@ -6,6 +6,6 @@
   "description": "Персональный мониторинг цен авиабилетов: подписки пользователя + Telegram-бот",
   "scripts": {
     "start": "node src/index.js",
-    "test": "node --test test/"
+    "test": "node --test test/*.test.js"
   }
 }
