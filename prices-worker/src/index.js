@@ -350,7 +350,7 @@ async function apiPrices(url, env) {
   if (isStale) {
     try {
       const live = await collectPrices({ origin, destination, from: from || defFrom, to: to || defTo, env });
-      if (live && live.prices && live.prices.size) {
+      if (live && live.source !== 'demo' && live.prices && live.prices.size) {
         const checkedAt = new Date().toISOString();
         const merged = [];
         const byDate = new Map(prices.map((p) => [p.date, p]));
@@ -378,6 +378,11 @@ async function apiPrices(url, env) {
   const newest = prices.reduce((a, p) => (a == null || p.checked_at > a.checked_at ? p.checked_at : a), null);
   const stale = newest ? Date.now() - Date.parse(newest) > STALE_HOURS * 3600e3 : true;
   const sources = [...new Set(prices.map((p) => p.source))];
+  if (sources.length === 1 && sources[0] === 'demo') {
+    // Демо-значения никогда не показываем как реальные цены.
+    prices = [];
+    sources.length = 0;
+  }
   return {
     ok: true,
     origin,
