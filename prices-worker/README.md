@@ -154,3 +154,58 @@ prices-worker/
 `prices-worker` деплоится автоматически из GitHub Actions (`.github/workflows/prices-deploy.yml`)
 при пуше в `main`. Локально: `cd prices-worker && npx wrangler deploy`.
 Секреты — только в Cloudflare (`wrangler secret put`), в git их нет.
+
+## Поиск по МЕСТАМ (ветка feature/places)
+
+Поиск билетов не только по IATA-коду, но и по названию места/района/курорта
+(«Патонг», «Паттайя», «Алматы», «Стамбул», «Сочи, Адлер» и т.д.), с расчётом
+ближайшего аэропорта и обратным маршрутом.
+
+### API
+
+- `GET /api/places?q=<текст>&lang=ru|en` — список мест:
+  `[{name, name_en, country, lat, lon, type:'district'|'city'|'airport', airport:{iata,name,city,distance_km}, nearby_airports:[...]}]`
+- `GET /api/place?q=<текст>&lang=ru|en` — одно лучшее совпадение (`{ok, result}`).
+
+Пустой `q` → 400 с понятным сообщением; отсутствие совпадений → 200 с пустым
+списком (не ошибка). Ответы на русском и английском, поддержан транслит.
+
+### Устройство
+
+- `src/places-data.js` — сгенерированные данные: аэропорты OurAirports (IATA +
+  координаты), русские/английские названия аэропортов и стран, справочник мест
+  (161 точка: РФ, СНГ, Турция, ОАЭ, Китай, Таиланд, Вьетнам, Индонезия, Малайзия,
+  Индия, Израиль/Египет, Япония, Корея, Гонконг/Макао/Сингапур, Шри-Ланка,
+  Мальдивы, Камбоджа, Лаос, Америка).
+- `src/places.js` — поиск: сначала справочник, затем аэропорты, затем Nominatim
+  (OpenStreetMap) с фолбэком-транслитом; кеш в KV (`place:v1:*`, TTL 30 дней),
+  лимит Nominatim — не чаще 1 запроса в секунду, корректный User-Agent,
+  таймаут 8 с.
+- Пересборка данных: `python3 scripts/gen-places-data.py airports.csv > src/places-data.js`
+  (файл `airports.csv` — OurAirports `airports.csv`).
+
+### Mini App
+
+Поиск места с живыми подсказками (debounce 300 мс), кнопка ⇄ для обратного
+маршрута, чипы популярных мест, честное сообщение «по направлению данных пока нет».
+Цены всегда считаются по аэропорту выбранного места — это показано под полем.
+
+### Тесты
+
+```
+node scripts/test-places.mjs   # 45 кейсов «место → аэропорт» (рус/англ)
+node scripts/test-api.mjs      # роуты /api/places, /api/place, пустой /api/prices
+node scripts/make-demo-html.mjs  # демо-HTML для скриншотов
+```
+
+### Деплой
+
+Из этой ветки деплой **не выполнялся** (чтобы не конфликтовать с параллельной
+правкой `providers.js`). Шаги: смержить ветку `feature/places` в `main`
+(или деплойнуть руками из worktree), затем:
+
+```
+cd prices-worker && npx wrangler deploy
+```
+
+Секреты (`TRAVELPAYOUTS_TOKEN`) — в Cloudflare, в git их нет.

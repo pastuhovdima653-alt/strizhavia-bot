@@ -17,6 +17,7 @@
 import { collectPrices, providerStatus } from './providers.js';
 import { miniAppHtml } from './miniapp.js';
 import { buildLayout, layoutToSvg, layoutToPng } from './chart.js';
+import { handlePlacesRoutes } from './places.js';
 
 const API = 'https://api.telegram.org';
 
@@ -77,6 +78,10 @@ export default {
       }
       if (p === '/api/prices') {
         return json(await apiPrices(url, env));
+      }
+      if (p === '/api/places' || p === '/api/place') {
+        const resp = await handlePlacesRoutes(request, url, env);
+        if (resp) return resp;
       }
       if (p === '/chart.png' || p === '/chart.svg') {
         return chartResponse(url, env, p === '/chart.svg' ? 'svg' : 'png');

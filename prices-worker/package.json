@@ -7,7 +7,9 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "tail": "wrangler tail"
+    "tail": "wrangler tail",
+    "test:places": "node scripts/test-places.mjs",
+    "test:api": "node scripts/test-api.mjs"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"

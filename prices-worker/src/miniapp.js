@@ -3,16 +3,38 @@
  * Работает как обычная страница и как Telegram Mini App (window.Telegram.WebApp).
  */
 
-const ROUTES = [
-  { o: 'UFO', d: 'SVO', from: 'Южно-Сахалинск', to: 'Москва' },
-  { o: 'SVO', d: 'UFO', from: 'Москва', to: 'Южно-Сахалинск' },
-  { o: 'KHV', d: 'SVO', from: 'Хабаровск', to: 'Москва' },
-  { o: 'SVO', d: 'KHV', from: 'Москва', to: 'Хабаровск' },
-  { o: 'IKT', d: 'SVO', from: 'Иркутск', to: 'Москва' },
-  { o: 'SVO', d: 'IKT', from: 'Москва', to: 'Иркутск' },
-  { o: 'VVO', d: 'SVO', from: 'Владивосток', to: 'Москва' },
-  { o: 'SVO', d: 'VVO', from: 'Москва', to: 'Владивосток' },
+const CITIES = [
+  ['UFO', 'Южно-Сахалинск'], ['KHV', 'Хабаровск'], ['IKT', 'Иркутск'], ['VVO', 'Владивосток'],
+  ['SVO', 'Москва'], ['AER', 'Сочи'], ['KGD', 'Калининград'], ['LED', 'Санкт-Петербург'],
+  ['ALA', 'Алматы'], ['NQZ', 'Астана'], ['SCO', 'Актау'], ['CIT', 'Шымкент'],
+  ['TAS', 'Ташкент'], ['SKD', 'Самарканд'], ['FRU', 'Бишкек'], ['TBS', 'Тбилиси'],
+  ['BUS', 'Батуми'], ['EVN', 'Ереван'], ['GYD', 'Баку'], ['MSQ', 'Минск'], ['KIV', 'Кишинёв'],
+  ['IST', 'Стамбул'], ['AYT', 'Анталия'], ['DLM', 'Даламан'], ['GZP', 'Газипаша'],
+  ['DXB', 'Дубай'], ['AUH', 'Абу-Даби'], ['SHJ', 'Шарджа'],
+  ['PEK', 'Пекин'], ['PVG', 'Шанхай'], ['CAN', 'Гуанчжоу'], ['SZX', 'Шэньчжэнь'],
+  ['HKT', 'Пхукет'], ['BKK', 'Бангкок'], ['CNX', 'Чиангмай'], ['USM', 'Самуи'], ['KBV', 'Краби'],
+  ['HAN', 'Ханой'], ['SGN', 'Хошимин'], ['DAD', 'Дананг'], ['CGK', 'Джакарта'], ['DPS', 'Бали'],
+  ['KUL', 'Куала-Лумпур'], ['DEL', 'Дели'], ['BOM', 'Мумбаи'], ['GOI', 'Гоа'],
+  ['TLV', 'Тель-Авив'], ['SSH', 'Шарм-эль-Шейх'], ['HRG', 'Хургада'],
+  ['HND', 'Токио'], ['ICN', 'Сеул'], ['HKG', 'Гонконг'], ['SIN', 'Сингапур'],
+  ['CMB', 'Коломбо'], ['MLE', 'Мале'], ['PNH', 'Пномпень'], ['VTE', 'Вьентьян'],
 ];
+
+const ROUTES = (() => {
+  const out = [];
+  for (const [code, name] of CITIES) {
+    if (code === 'SVO') continue;
+    out.push({ o: code, d: 'SVO', from: name, to: 'Москва' });
+    out.push({ o: 'SVO', d: code, from: 'Москва', to: name });
+  }
+  out.push({ o: 'UFO', d: 'SVO', from: 'Южно-Сахалинск', to: 'Москва' });
+  out.push({ o: 'SVO', d: 'UFO', from: 'Москва', to: 'Южно-Сахалинск' });
+  out.push({ o: 'HKT', d: 'UFO', from: 'Пхукет', to: 'Южно-Сахалинск' });
+  out.push({ o: 'UFO', d: 'HKT', from: 'Южно-Сахалинск', to: 'Пхукет' });
+  return out;
+})();
+
+const POPULAR_PLACES = ['Паттайя', 'Патонг', 'Сочи', 'Калининград', 'Алматы', 'Стамбул', 'Дубай', 'Пхукет', 'Бангкок', 'Токио', 'Сочи, Адлер', 'Ко Самуи'];
 
 function esc(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -73,6 +95,22 @@ export function miniAppHtml(env) {
   .kv span{font-size:12px;color:var(--muted)}
   .foot{color:var(--muted);font-size:12px;margin-top:16px}
   .err{color:#b42318;font-size:13px}
+  .searchgrid{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:end}
+  .searchbox{position:relative}
+  .searchbox input{width:100%}
+  .sugg{position:absolute;z-index:20;left:0;right:0;top:calc(100% + 4px);background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 20px rgba(16,24,40,.14);max-height:280px;overflow:auto;display:none}
+  .sugg.open{display:block}
+  .sugg button{display:block;width:100%;text-align:left;border:0;border-radius:0;padding:9px 11px;background:#fff;cursor:pointer;border-bottom:1px solid var(--line)}
+  .sugg button:hover{background:#f2f6ff}
+  .sugg .n{font-weight:600}
+  .sugg .m{font-size:12px;color:var(--muted)}
+  .swap{border-radius:12px;padding:10px 12px;font-size:18px;line-height:1;cursor:pointer;background:#eef2ff;border-color:#dbe4ff;color:#1a3fa8}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .chips button{padding:6px 10px;border-radius:999px;font-size:13px;background:#f1f5f9;border-color:#e2e8f0;color:#334155}
+  .placeinfo{font-size:12px;color:var(--muted);margin-top:6px;min-height:16px}
+  .note{margin-top:10px;font-size:13px;color:#9a5b00;background:#fff4e5;border-radius:10px;padding:8px 10px;display:none}
+  .note.on{display:block}
+  @media (max-width:640px){.searchgrid{grid-template-columns:1fr;}.swap{justify-self:center}}
 </style>
 </head>
 <body>
@@ -84,6 +122,27 @@ export function miniAppHtml(env) {
       <div class="sub">Минимальная цена по датам, как в Ozon Travel</div>
     </div>
   </header>
+
+  <div class="panel">
+    <div class="label" style="font-weight:600;margin-bottom:8px">Поиск по месту</div>
+    <div class="searchgrid">
+      <div class="searchbox">
+        <label>Откуда (город, курорт, район)</label>
+        <input type="text" id="qOrigin" placeholder="например: Патонг или Астана" autocomplete="off">
+        <div class="sugg" id="sOrigin"></div>
+        <div class="placeinfo" id="iOrigin"></div>
+      </div>
+      <button class="swap" id="swap" title="Поменять местами">⇄</button>
+      <div class="searchbox">
+        <label>Куда (город, курорт, район)</label>
+        <input type="text" id="qDest" placeholder="например: Сочи" autocomplete="off">
+        <div class="sugg" id="sDest"></div>
+        <div class="placeinfo" id="iDest"></div>
+      </div>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div class="note" id="noData"></div>
+  </div>
 
   <div class="panel">
     <div class="row">
@@ -116,6 +175,7 @@ export function miniAppHtml(env) {
 
 <script>
 const ROUTES = ${routes};
+const POPULAR = ${JSON.stringify(POPULAR_PLACES)};
 const STALE_HOURS = ${staleHours};
 const $ = (s) => document.querySelector(s);
 const fmt = (n) => new Intl.NumberFormat('ru-RU').format(n) + ' ₽';
@@ -137,12 +197,127 @@ function fillSelects() {
   $('#to').value = to.toISOString().slice(0, 10);
 }
 
+// ── Поиск по местам ────────────────────────────────────────────────────────
+const PLACE_STATE = { origin: null, dest: null };
+
+function escHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function airportLabel(p) {
+  const a = p.airport || {};
+  return 'аэропорт ' + (a.iata || '—') + (a.distance_km != null ? ', ' + a.distance_km + ' км' : '');
+}
+
+function ensureOption(select, code, label) {
+  let opt = select.querySelector('option[value="' + code + '"]');
+  if (!opt) {
+    opt = document.createElement('option');
+    opt.value = code;
+    select.appendChild(opt);
+  }
+  opt.textContent = label;
+}
+
+function setPlace(which, p) {
+  if (!p) return;
+  const code = (p.airport && p.airport.iata) || '';
+  if (!code) return;
+  const select = which === 'origin' ? $('#origin') : $('#destination');
+  const label = p.name + (p.country ? ' (' + p.country + ')' : '') + ' — ' + code;
+  ensureOption(select, code, label);
+  select.value = code;
+  PLACE_STATE[which] = { name: p.name, country: p.country, code, dist: p.airport && p.airport.distance_km };
+  const info = which === 'origin' ? $('#iOrigin') : $('#iDest');
+  info.textContent = p.name + (p.country ? ' (' + p.country + ')' : '') + ' → ' + airportLabel(p);
+  const inp = which === 'origin' ? $('#qOrigin') : $('#qDest');
+  inp.value = p.name;
+  closeSuggestions(which);
+  load();
+}
+
+function closeSuggestions(which) {
+  const el = which === 'origin' ? $('#sOrigin') : $('#sDest');
+  el.classList.remove('open'); el.innerHTML = '';
+}
+
+function renderSuggestions(which, items) {
+  const el = which === 'origin' ? $('#sOrigin') : $('#sDest');
+  if (!items.length) { el.classList.remove('open'); el.innerHTML = ''; return; }
+  el.innerHTML = items.map((p, i) =>
+    '<button data-i="' + i + '"><div class="n">' + escHtml(p.name) + '</div>' +
+    '<div class="m">' + escHtml(p.country || '') + ' · ' + escHtml(airportLabel(p)) +
+    ' · ' + escHtml(p.type === 'district' ? 'район' : p.type === 'airport' ? 'аэропорт' : 'город') + '</div></button>'
+  ).join('');
+  el.classList.add('open');
+  el.onclick = (e) => {
+    const b = e.target.closest('button[data-i]'); if (!b) return;
+    setPlace(which, items[+b.dataset.i]);
+  };
+}
+
+function makeSearch(which) {
+  const inp = which === 'origin' ? $('#qOrigin') : $('#qDest');
+  let timer = null, seq = 0;
+  const doSearch = () => {
+    const q = inp.value.trim();
+    if (q.length < 2) { closeSuggestions(which); return; }
+    const my = ++seq;
+    fetch('/api/places?q=' + encodeURIComponent(q) + '&lang=ru', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((d) => { if (my === seq) renderSuggestions(which, (d.results || []).slice(0, 8)); })
+      .catch(() => {});
+  };
+  inp.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(doSearch, 300); });
+  inp.addEventListener('focus', () => { if (inp.value.trim().length >= 2) doSearch(); });
+  inp.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      const first = which === 'origin' ? $('#sOrigin').querySelector('button') : $('#sDest').querySelector('button');
+      if (first) first.click();
+    }
+  });
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.searchbox')) closeSuggestions(which);
+  });
+}
+
+function renderChips() {
+  $('#chips').innerHTML = POPULAR.map((p) => '<button data-p="' + escHtml(p) + '">' + escHtml(p) + '</button>').join('');
+  $('#chips').onclick = (e) => {
+    const b = e.target.closest('button[data-p]'); if (!b) return;
+    const q = b.dataset.p;
+    const inp = $('#qOrigin');
+    inp.value = q;
+    fetch('/api/place?q=' + encodeURIComponent(q) + '&lang=ru', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((d) => { if (d.result) setPlace('origin', d.result); })
+      .catch(() => {});
+  };
+}
+
+function swapDirection() {
+  const o = $('#origin'), d = $('#destination');
+  const ov = o.value, dv = d.value;
+  const oText = $('#qOrigin').value, dText = $('#qDest').value;
+  o.value = dv; d.value = ov;
+  $('#qOrigin').value = dText; $('#qDest').value = oText;
+  const os = PLACE_STATE.origin, ds = PLACE_STATE.dest;
+  PLACE_STATE.origin = ds; PLACE_STATE.dest = os;
+  $('#iOrigin').textContent = ds ? ds.name + ' → аэропорт ' + ds.code : '';
+  $('#iDest').textContent = os ? os.name + ' → аэропорт ' + os.code : '';
+  load();
+}
+
+const QUICK = ['UFO', 'SVO', 'KHV', 'IKT', 'VVO', 'AER', 'KGD', 'ALA', 'TAS', 'TBS', 'IST', 'AYT', 'DXB', 'HKT', 'BKK', 'DPS'];
+
 function quickRoutes() {
-  $('#quick').innerHTML = ROUTES.map((r, i) =>
+  const list = QUICK.map((c) => ROUTES.find((r) => r.o === c && r.d === 'SVO') || ROUTES.find((r) => r.d === c && r.o === 'SVO')).filter(Boolean);
+  $('#quick').innerHTML = list.map((r, i) =>
     '<button data-i="' + i + '">' + r.from + ' → ' + r.to + '</button>').join('');
   $('#quick').onclick = (e) => {
     const b = e.target.closest('button[data-i]'); if (!b) return;
-    const r = ROUTES[+b.dataset.i];
+    const r = list[+b.dataset.i];
     $('#origin').value = r.o; $('#destination').value = r.d; load();
   };
 }
@@ -183,6 +358,13 @@ async function load() {
     $('#status').textContent = 'цен: ' + (data.prices ? data.prices.length : 0) +
       ' · обновлено: ' + (data.generated_at || '—');
     $('#stale').style.display = data.stale ? 'inline-block' : 'none';
+    const n = (data.prices || []).length;
+    const note = $('#noData');
+    if (!n) {
+      note.classList.add('on');
+      note.textContent = 'По направлению ' + origin + ' → ' + destination + ' данных пока нет (цены собираются автоматически). '
+        + 'Можно выбрать другое место или вернуться позже.';
+    } else note.classList.remove('on');
     render();
   } catch (e) {
     $('#status').textContent = 'ошибка загрузки';
@@ -253,6 +435,10 @@ function showDetails(p) {
 
 fillSelects();
 quickRoutes();
+renderChips();
+makeSearch('origin');
+makeSearch('dest');
+$('#swap').onclick = swapDirection;
 $('#refresh').onclick = load;
 load();
 if (window.Telegram && window.Telegram.WebApp) {
