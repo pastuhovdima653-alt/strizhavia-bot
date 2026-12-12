@@ -1,0 +1,20 @@
+name = "strizh-monitor"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Cron: раз в минуту — опрос апдейтов (long polling) + проверка подписок, которым пора.
+[triggers]
+crons = ["* * * * *"]
+
+# Состояние подписок — в Durable Object (KV на бесплатном плане исчерпал лимит записей).
+[[durable_objects.bindings]]
+name = "MONITOR_DO"
+class_name = "Monitor"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Monitor"]
+
+[vars]
+PRICES_API_BASE = "https://strizh-prices.strizhavia.workers.dev"
