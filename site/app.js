@@ -5,7 +5,7 @@
   var year = document.getElementById('year');
   if (year) year.textContent = String(new Date().getFullYear());
 
-  var BOT_URL = 'https://t.me/SakhalinTenderDesk2026Bot';
+  var BOT_URL = 'https://t.me/strizh_monitor_bot';
 
   // Endpoint формы. На Spru Pages это /f/<name>. На Cloudflare Pages /f/ не существует —
   // задайте window.SPRU_FORM_ENDPOINT (см. README репозитория), иначе показывается
