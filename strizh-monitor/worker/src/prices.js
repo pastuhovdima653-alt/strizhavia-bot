@@ -1,4 +1,6 @@
 // Клиент источника цен: Worker strizh-prices. Мягкая нагрузка: кеш и один запрос на маршрут+период.
+import { fallbackDirect, fallbackConnections } from './fallback.js';
+
 const BASE = (globalThis.process && globalThis.process.env && globalThis.process.env.PRICES_API_BASE) || 'https://strizh-prices.strizhavia.workers.dev';
 // Короткий кеш: только защита от повторного запроса того же маршрута в том же
 // периоде в течение нескольких минут. Ключ включает маршрут И период, поэтому
@@ -31,7 +33,14 @@ async function getJson(path, params) {
     throw new Error(`Источник цен вернул не-JSON (HTTP ${res.status})`);
   }
   if (!res.ok || data.ok === false) {
-    throw new Error(`Источник цен недоступен: HTTP ${res.status} ${data.error || ''}`.trim());
+    const msg = `Источник цен недоступен: HTTP ${res.status} ${data.error || ''}`.trim();
+    // Инфраструктурная проблема на стороне strizh-prices (например, исчерпан
+    // дневной лимит его KV) — это не «цены исчезли», и монитор должен взять
+    // живые данные напрямую, а не молчать.
+    const infra = /limit exceeded|KV |too many|rate limit/i.test(String(data.error || ''));
+    const err = new Error(msg);
+    err.infra = infra;
+    throw err;
   }
   return data;
 }
@@ -47,14 +56,22 @@ export async function fetchPrices({ origin, destination, from, to, mode = 'both'
   if (hit && Date.now() - hit.at < CACHE_TTL_MS) return { ...hit.value, cached: true };
 
   const wantConnections = mode !== 'direct';
-  const data = await getJson('/api/prices', {
-    origin,
-    destination,
-    from,
-    to,
-    transfers: wantConnections ? 1 : 0,
-    max_transfers: wantConnections ? maxTransfers : 0,
-  });
+  let data;
+  try {
+    data = await getJson('/api/prices', {
+      origin,
+      destination,
+      from,
+      to,
+      transfers: wantConnections ? 1 : 0,
+      max_transfers: wantConnections ? maxTransfers : 0,
+    });
+  } catch (err) {
+    // Агрегирующий Worker не отвечает из-за своей инфраструктуры —
+    // идём в живой источник напрямую (тот же Авиакасса).
+    if (!err || !err.infra) throw err;
+    return fetchPricesDirect({ origin, destination, from, to, mode, maxTransfers });
+  }
 
   const map = new Map();
   const direct = Array.isArray(data.prices) ? data.prices : [];
@@ -110,6 +127,57 @@ export async function fetchPrices({ origin, destination, from, to, mode = 'both'
     reason,
     source: data.source || (conns.length ? 'uniticket' : 'kv'),
     checked_at: data.generated_at || new Date().toISOString(),
+  };
+  cache.set(key, { at: Date.now(), value });
+  return { ...value, cached: false };
+}
+
+/** Резервный путь: живой источник напрямую, минуя агрегирующий Worker. */
+async function fetchPricesDirect({ origin, destination, from, to, mode, maxTransfers }) {
+  const key = `${origin}>${destination}|${from}|${to}|${mode}|${maxTransfers}`;
+  const map = new Map();
+  const put = (date, price, kind, extra) => {
+    if (!date || typeof price !== 'number') return;
+    const prev = map.get(date);
+    if (prev && prev.price <= price) return;
+    map.set(date, { date, price, kind, ...extra });
+  };
+
+  if (mode === 'direct' || mode === 'both') {
+    const direct = await fallbackDirect({ origin, destination, from, to });
+    for (const d of direct) put(d.date, d.price, 'direct', { source: 'uniticket' });
+  }
+  if (mode === 'connections' || mode === 'both') {
+    const conns = await fallbackConnections({ origin, destination, from, to });
+    for (const o of conns) {
+      put(o.date, o.price, 'connection', {
+        source: o.source,
+        hub: o.hub,
+        hub_name: o.hub_name,
+        transfer_count: 1,
+        segments: o.segments || [],
+        arrival_date: o.arrival_date,
+        layover_days: o.layover_days,
+      });
+    }
+  }
+
+  const sorted = [...map.values()].sort((a, b) => a.price - b.price);
+  const summary = summarize(sorted, origin, destination, from, to);
+  let reason = null;
+  if (!sorted.length) {
+    if (mode === 'direct') reason = 'прямых рейсов по этому маршруту сейчас нет';
+    else if (mode === 'connections') reason = 'площадка не отдаёт связки по этому маршруту';
+    else reason = 'площадка не отдаёт вариантов по этому маршруту';
+  }
+  const value = {
+    ok: true,
+    map,
+    summary,
+    reason,
+    source: 'uniticket (резерв)',
+    checked_at: new Date().toISOString(),
+    fallback: true,
   };
   cache.set(key, { at: Date.now(), value });
   return { ...value, cached: false };

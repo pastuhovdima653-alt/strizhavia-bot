@@ -147,3 +147,65 @@ export function validateSub(sub) {
   }
   return errors;
 }
+
+/**
+ * Отпечаток текста — короткий стабильный хеш, чтобы сравнивать «то же самое сообщение».
+ */
+export function fingerprint(text) {
+  let h = 5381;
+  const s = String(text == null ? '' : text);
+  for (let i = 0; i < s.length; i += 1) {
+    h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
+  }
+  return `${h.toString(36)}:${s.length}`;
+}
+
+/**
+ * Уведомления по типам. У каждого типа свой ключ состояния, поэтому изменения
+ * разных типов не подавляют друг друга.
+ *
+ * Возвращает:
+ *  { summary: {text, fp} | null,
+ *    added: [{date, text, fp}], changed: [...], removed: [...], threshold: [...],
+ *    head }
+ * Элементы added/changed/removed/threshold привязаны к дате: ключ состояния —
+ * дата, значение — отпечаток строки. Повтор той же строки не присылается дважды.
+ */
+export function buildNotifications(sub, diff, summary) {
+  const route = `${sub.origin} → ${sub.destination}`;
+  const period = `${fmtDate(sub.from)}–${fmtDate(sub.to)}`;
+  const head = `🔔 ${route}, ${period}`;
+
+  let summaryItem = null;
+  if (diff.first) {
+    const n = summary.dates_found;
+    const body = n
+      ? `Нашлось дат: ${n}. Минимум ${rub(summary.min_price)} (${fmtDate(summary.best.date)}).`
+      : `Пока нет вариантов: ${summary.reason || 'источник не отдаёт цены'}.`;
+    const text = `${head}\n${body}`;
+    summaryItem = { text, fp: fingerprint(text) };
+  }
+
+  const added = diff.added.map((a) => {
+    const text = `➕ Новая дата ${fmtDate(a.date)} — ${rub(a.price)}${kindSuffix(a.kind, a.info)}`;
+    return { date: a.date, text, fp: fingerprint(text) };
+  });
+
+  const changed = diff.changed.map((c) => {
+    const sign = c.delta > 0 ? '+' : '';
+    const text = `🔄 ${fmtDate(c.date)}: ${rub(c.from)} → ${rub(c.to)} (${sign}${rub(c.delta).replace(' ₽', '')} ₽)${kindSuffix(c.kind, c.info)}`;
+    return { date: c.date, text, fp: fingerprint(text) };
+  });
+
+  const removed = diff.removed.map((r) => {
+    const text = `❌ ${fmtDate(r.date)} — ${rub(r.price)} исчез из выдачи`;
+    return { date: r.date, text, fp: fingerprint(text) };
+  });
+
+  const threshold = diff.below_threshold.map((b) => {
+    const text = `${fmtDate(b.date)} — ${rub(b.price)}${kindSuffix(b.kind, b.info)}`;
+    return { date: b.date, text, fp: fingerprint(text) };
+  });
+
+  return { summary: summaryItem, added, changed, removed, threshold, head };
+}

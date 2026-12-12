@@ -9,6 +9,24 @@ import { listSubs, getSub, saveSub, deleteSub } from './kv.js';
 const json = (data, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8' } });
 
+// Замок на весь Durable Object: cron, ручная проверка и long polling не должны
+// работать одновременно (иначе возможны дубли и гонки по состоянию).
+let queue = Promise.resolve();
+
+function exclusive(fn) {
+  const prev = queue;
+  let release;
+  const next = new Promise((r) => { release = r; });
+  queue = prev.then(() => next);
+  return prev.then(async () => {
+    try {
+      return await fn();
+    } finally {
+      release();
+    }
+  });
+}
+
 export class Monitor {
   constructor(state, env) {
     this.state = state;
@@ -26,17 +44,19 @@ export class Monitor {
     }
 
     if (p === '/tick' && request.method === 'POST') {
-      const poll = await pollOnce(this.env, { timeout: 0 });
-      const checks = await runChecks(this.env, { force: false });
-      return json({ ok: true, poll, checks });
+      return exclusive(async () => {
+        const poll = await pollOnce(this.env, { timeout: 0 });
+        const checks = await runChecks(this.env, { force: false });
+        return json({ ok: true, poll, checks });
+      });
     }
 
     if (p === '/admin/poll' && request.method === 'POST') {
-      return json({ ok: true, result: await pollOnce(this.env, { timeout: 0 }) });
+      return exclusive(async () => json({ ok: true, result: await pollOnce(this.env, { timeout: 0 }) }));
     }
 
     if (p === '/admin/check' && request.method === 'POST') {
-      return json({ ok: true, result: await runChecks(this.env, { force: true }) });
+      return exclusive(async () => json({ ok: true, result: await runChecks(this.env, { force: true }) }));
     }
 
     if (p === '/admin/subs' && request.method === 'POST') {

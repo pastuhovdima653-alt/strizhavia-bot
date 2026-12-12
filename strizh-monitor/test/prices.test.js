@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { resetFallbackCache } from '../worker/src/fallback.js';
 import { fetchPrices, summarize, searchPlaces, resolvePlace, chartUrl, resetCache } from '../worker/src/prices.js';
 
 const FIXED_BASE = 'https://strizh-prices.strizhavia.workers.dev';
@@ -153,4 +154,32 @@ test('ссылка на график', () => {
   assert.match(u, /chart\.png/);
   assert.match(u, /origin=UTP/);
   assert.match(u, /destination=UUS/);
+});
+
+test('при инфраструктурной ошибке Worker идём в живой источник напрямую', async () => {
+  resetCache();
+  resetFallbackCache();
+  const orig = globalThis.fetch;
+  let akCalls = 0;
+  globalThis.fetch = async (url) => {
+    if (String(url).includes('aviakassa.com')) {
+      akCalls += 1;
+      const u = String(url);
+      const dest = u.match(/arrival_airport_iata_code=(\S+)/)[1];
+      if (dest === 'SVO') {
+        return new Response(JSON.stringify({ success: true, data: { '19947..20871': [{ date: '2027-01-04', price: 19947 }] } }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ success: true, data: {} }), { status: 200 });
+    }
+    return new Response(JSON.stringify({ ok: false, error: 'KV list() limit exceeded for the day.' }), { status: 500 });
+  };
+  try {
+    const res = await fetchPrices({ origin: 'UUS', destination: 'SVO', from: '2027-01-01', to: '2027-01-15', mode: 'direct' });
+    assert.equal(res.fallback, true, 'использован резервный живой источник');
+    assert.equal(res.summary.dates_found, 1);
+    assert.equal(res.summary.min_price, 19947);
+    assert.ok(akCalls > 0, 'к живому источнику обратились');
+  } finally {
+    globalThis.fetch = orig;
+  }
 });

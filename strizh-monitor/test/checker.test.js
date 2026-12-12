@@ -43,6 +43,10 @@ test('первая проверка сохраняет состояние и с�
   const MONITOR = fakeKV();
   const env = { MONITOR, BOT_TOKEN: 'test' };
   const sent = [];
+  const prices = {
+    UUS: [{ date: '2027-01-04', price: 79955 }],
+    SVO: [{ date: '2026-12-15', price: 19947 }],
+  };
   const origFetch = globalThis.fetch;
   globalThis.fetch = async (url, opts) => {
     if (String(url).includes('api.telegram.org')) {
@@ -181,6 +185,10 @@ test('две подписки одного пользователя: интер�
   const MONITOR = fakeKV();
   const env = { MONITOR, BOT_TOKEN: 'test' };
   const sent = [];
+  const prices = {
+    UUS: [{ date: '2027-01-04', price: 79955 }],
+    SVO: [{ date: '2026-12-15', price: 19947 }],
+  };
   const origFetch = globalThis.fetch;
   globalThis.fetch = async (url, opts) => {
     if (String(url).includes('api.telegram.org')) {
@@ -188,8 +196,8 @@ test('две подписки одного пользователя: интер�
       return new Response(JSON.stringify({ ok: true, result: {} }), { status: 200 });
     }
     const u = String(url);
-    if (u.includes('destination=UUS')) return pricesResponse([{ date: '2027-01-04', price: 79955 }]);
-    return pricesResponse([{ date: '2026-12-15', price: 19947 }]);
+    if (u.includes('destination=UUS')) return pricesResponse(prices.UUS);
+    return pricesResponse(prices.SVO);
   };
   try {
     await createSubscription(env, sub({ id: 'sA', interval_min: 15 }));
@@ -210,13 +218,11 @@ test('две подписки одного пользователя: интер�
     assert.equal(b.min_price, 19947);
 
     // Ручная проверка (force) обходит интервал, но каждая подписка шлёт своё.
-    // Сбрасываем накопленное состояние, чтобы обе подписки снова имели что сообщить.
+    // Меняем цены у обоих маршрутов — обе подписки должны сообщить своё.
     sent.length = 0;
-    for (const id of ['sA', 'sB']) {
-      const st = await env.MONITOR.get(`sub:${id}`, 'json');
-      st.last_sent = {};
-      await env.MONITOR.put(`sub:${id}`, JSON.stringify(st));
-    }
+    prices.UUS = [{ date: '2027-01-04', price: 70000 }];
+    resetCache();
+    prices.SVO = [{ date: '2026-12-15', price: 15000 }];
     await runChecks(env, { force: true });
     const routes = sent.map((m) => (m.text.includes('UUS → SVO') ? 'B' : 'A'));
     assert.ok(routes.includes('A') && routes.includes('B'), 'обе подписки прислали своё');
@@ -234,6 +240,10 @@ test('параллельные проверки одной подписки не
   const MONITOR = fakeKV();
   const env = { MONITOR, BOT_TOKEN: 'test' };
   const sent = [];
+  const prices = {
+    UUS: [{ date: '2027-01-04', price: 79955 }],
+    SVO: [{ date: '2026-12-15', price: 19947 }],
+  };
   const origFetch = globalThis.fetch;
   globalThis.fetch = async (url, opts) => {
     if (String(url).includes('api.telegram.org')) {
