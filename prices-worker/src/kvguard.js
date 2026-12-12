@@ -85,9 +85,15 @@ export function safeKV(raw, state) {
 }
 
 /**
- * Проба KV для /api/health: один дешёвый list с limit.
- * Ошибка не ломает ответ — она честно превращается в kv:"unavailable".
+ * Проба KV для /api/health.
+ *
+ * Проверяем именно list() — именно он падает на бесплатном тарифе
+ * (дневной лимит операций). Проба кешируется на 10 минут, чтобы
+ * частые health-запросы не съедали остаток дневного лимита.
  */
+let probeCache = { at: 0, ok: false, error: null };
+const PROBE_TTL_MS = 10 * 60 * 1000;
+
 export async function probeKV(state) {
   const raw = state.raw;
   if (!raw) {
@@ -95,12 +101,21 @@ export async function probeKV(state) {
     state.degraded = true;
     return;
   }
-  // Проба через get, а не list: у бесплатного тарифа отдельный дневной лимит
-  // на list(), и сам пробный list() его бы съел.
+  if (Date.now() - probeCache.at < PROBE_TTL_MS) {
+    state.kv = probeCache.ok ? 'ok' : 'unavailable';
+    state.degraded = !probeCache.ok;
+    if (!probeCache.ok && probeCache.error) {
+      state.errors.push(probeCache.error);
+    }
+    return;
+  }
   try {
-    await raw.get('meta:updated');
+    await raw.list({ limit: 1 });
+    probeCache = { at: Date.now(), ok: true, error: null };
     state.kv = 'ok';
   } catch (err) {
+    const msg = String((err && err.message) || err || 'KV error').slice(0, 200);
+    probeCache = { at: Date.now(), ok: false, error: msg };
     noteKvError(state, err);
   }
 }
