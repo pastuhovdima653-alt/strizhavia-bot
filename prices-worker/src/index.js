@@ -29,6 +29,17 @@ const DEFAULT_ROUTES = [
   { origin: 'SVO', destination: 'IKT' },
   { origin: 'VVO', destination: 'SVO' },
   { origin: 'SVO', destination: 'VVO' },
+  // Ближнее зарубежье и популярные зарубежные направления (страны СНГ, Турция, ОАЭ,
+  // Таиланд, Малайзия, Индонезия). Коды IATA; для Таиланда HKT — Пхукет (Патонг).
+  { origin: 'UFO', destination: 'ALA' }, { origin: 'ALA', destination: 'UFO' },
+  { origin: 'UFO', destination: 'TBS' }, { origin: 'TBS', destination: 'UFO' },
+  { origin: 'UFO', destination: 'EVN' }, { origin: 'EVN', destination: 'UFO' },
+  { origin: 'UFO', destination: 'IST' }, { origin: 'IST', destination: 'UFO' },
+  { origin: 'UFO', destination: 'DXB' }, { origin: 'DXB', destination: 'UFO' },
+  { origin: 'UFO', destination: 'BKK' }, { origin: 'BKK', destination: 'UFO' },
+  { origin: 'UFO', destination: 'HKT' }, { origin: 'HKT', destination: 'UFO' },
+  { origin: 'UFO', destination: 'KUL' }, { origin: 'KUL', destination: 'UFO' },
+  { origin: 'UFO', destination: 'DPS' }, { origin: 'DPS', destination: 'UFO' },
 ];
 
 const STALE_HOURS = 6;
