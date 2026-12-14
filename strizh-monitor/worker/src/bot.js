@@ -64,6 +64,7 @@ export async function handleUpdate(update, env) {
   if (cmd === '/stop' || cmd === '/unsubscribe') return stopSubs(chatId, env, token);
   if (cmd === '/delete_my_data') return deleteMyData(chatId, env, token);
   if (cmd === '/feedback') return feedback(chatId, text, env, token);
+  if (cmd === '/reply') return replyToUser(chatId, text, env, token);
   if (cmd === '/watch') return startWatch(chatId, env, token);
   if (cmd === '/my' || cmd === '/list') return listSubs(chatId, env, token);
 
@@ -431,7 +432,36 @@ async function feedback(chatId, text, env, token) {
   while (list.length > 200) list.shift();
   await kvPut(env, 'feedback:queue', list);
   await sendMessage(token, chatId, 'Обращение принято. Оператор ответит в этом же чате — обычно в течение трёх рабочих дней.');
+  // Оператору уходит уведомление сразу: очередь читается только вручную,
+  // а обращение пользователя ждать не должно.
+  const operator = String(env.OPERATOR_CHAT_ID || '');
+  if (operator && operator !== chatId) {
+    await sendMessage(token, operator,
+      `Новое обращение с сайта «Стриж Авиабилеты».\n\nID чата: ${chatId}\n${body}\n\nОтветить: /reply ${chatId} текст ответа`);
+  }
   return 'feedback';
+}
+
+/**
+ * /reply <chat_id> <текст> — ответ оператора пользователю.
+ * Команда доступна только оператору (OPERATOR_CHAT_ID).
+ */
+async function replyToUser(chatId, text, env, token) {
+  const operator = String(env.OPERATOR_CHAT_ID || '');
+  if (!operator || chatId !== operator) {
+    await sendMessage(token, chatId, 'Команда доступна только оператору.');
+    return 'reply_denied';
+  }
+  const parts = text.split(/\s+/).slice(1);
+  const target = parts.shift();
+  const body = parts.join(' ').trim();
+  if (!target || !body) {
+    await sendMessage(token, chatId, 'Формат: /reply <chat_id> текст ответа');
+    return 'reply_bad_format';
+  }
+  await sendMessage(token, target, body);
+  await sendMessage(token, chatId, 'Ответ отправлен.');
+  return 'reply';
 }
 
 async function listSubs(chatId, env, token) {

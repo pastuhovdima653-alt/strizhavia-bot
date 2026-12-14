@@ -18,3 +18,5 @@ new_sqlite_classes = ["Monitor"]
 
 [vars]
 PRICES_API_BASE = "https://strizh-prices.strizhavia.workers.dev"
+# Telegram ID оператора: сюда уходят обращения /feedback и оттуда он отвечает.
+OPERATOR_CHAT_ID = "5021506113"
